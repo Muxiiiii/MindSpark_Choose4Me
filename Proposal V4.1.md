@@ -1,4 +1,4 @@
-# MindSpark
+# Choose4Me
 
 Team name: MindSpark
 
