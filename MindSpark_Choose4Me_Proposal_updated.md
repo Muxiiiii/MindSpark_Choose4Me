@@ -53,19 +53,12 @@ The MVP evaluation focuses on whether the implemented functions work accurately 
 For the decision support function, we will use a three-arm randomized A/B/C test comparing (A) a standard poll with raw comments, (B) a poll with AI-generated comment summaries, and (C) a poll with contextual AI decision support. The primary metric will be decision quality, measured by alignment with predefined purchase requirements and constraints. Secondary metrics will include decision confidence, decision time, and perceived helpfulness. Comparing B against A will isolate the value of comment summarization, while comparing C against B will measure the incremental value of LLM-powered decision support. We will also evaluate the factual accuracy and evidence grounding of AI-generated explanations.
 
 ## 7. Risks
-
 | Risk | Mitigation / fallback |
-
 | --- | --- |
-
 | Users have no saved history or friends do not respond. | Use the purchase brief, show a provisional assessment or comparison, and ask a focused question when necessary. Do not fabricate preferences or social consensus. |
-
 | Retailer pages block requests or extracted fields are ambiguous. | Offer screenshot and manual entry, retain source evidence, and require confirmation of consequential fields. Saved snapshots test extraction but do not establish live-site reliability. |
-
 | Comments are summarized inaccurately despite valid citations. | Show supporting excerpts and original comments; evaluate semantic support. If evidence checks fail, omit the synthesis and show verified counts and original feedback. |
-
 | The model invents specifications or ignores constraints. | Use sourced facts and deterministic constraint checks. Leave unsupported facts unknown and request clarification before recommending on that basis. |
-
 | Sponsored products or cashback offers may influence user decisions. | Clearly label sponsored products and simulated cashback, keep ads separate from AI recommendations, and ensure sponsorship does not affect rankings. |
 
 ## References
