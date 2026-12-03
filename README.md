@@ -22,8 +22,31 @@ cd MindSpark_Choose4Me
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env               # then put your OpenAI key in .env
+cp .env.example .env               # then add your OpenAI API key (see below)
 ```
+
+### OpenAI API key
+
+The app calls the OpenAI API. Every model call goes through one file, `core/llm.py`.
+
+1. Get a key at https://platform.openai.com/api-keys (the account needs billing or credits).
+2. Open `.env` (it is hidden in Finder; open it with `open -e .env` on a Mac) and fill in:
+
+   ```
+   LLM_MODE=openai
+   OPENAI_API_KEY=sk-...your key...
+   OPENAI_MODEL=gpt-4o-mini
+   ```
+
+   `OPENAI_MODEL` can be any OpenAI chat model your key can use. Screenshot input needs a model that
+   accepts images (gpt-4o-mini does).
+3. Check it works: `python scripts/run_scenario.py` should print `[LLM mode: openai]` on the first line.
+
+`.env` is in `.gitignore`, so the key is never committed. Each call's token usage is logged to
+`data/logs/llm_calls.jsonl`.
+
+**No key?** Set `LLM_MODE=mock`. The app and tests run without any API call, but nothing can be
+verified: every must-have comes back as "not stated", and screenshot input is not available.
 
 **Run the app** (always with the virtual environment active; `python -m` makes sure the right Python is used,
 even if Anaconda is installed)
@@ -53,8 +76,6 @@ python scripts/run_scenario.py data/scenarios/s01_winter_jacket.json
 LLM_MODE=mock pytest -q
 ```
 
-No key? Set `LLM_MODE=mock` in `.env`. Everything runs, but with no model calls every must-have
-comes back as "not stated".
 
 ## What works today
 
