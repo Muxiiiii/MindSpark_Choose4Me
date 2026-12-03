@@ -1,7 +1,8 @@
 # Eval plan (owner: eval)
 
 Goal: show where Choose4Me beats a general-purpose assistant on the must-have check, and where it fails.
-Due on Demo Day (Dec 12): the eval set and results must be in this folder.
+Timeline: scenarios, labels, baseline and a first run **before the Dec 5 checkpoint**. On Demo Day
+(Dec 12) the eval set and results must be in this folder, including one design change the results led to.
 
 ## 1. Scenarios (`data/scenarios/`)
 

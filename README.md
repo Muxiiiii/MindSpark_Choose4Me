@@ -10,7 +10,7 @@ are attached to the must-have they bear on, or marked as **taste**. Rules (not t
 outcome: **buy**, **do not buy now**, or **check first**.
 
 Course: AI Engineering Apps, IEOR E4577 section 005, Columbia University, Fall 2026.
-Proposal: [`MindSpark_Choose4Me_Proposal_updated.md`](MindSpark_Choose4Me_Proposal_updated.md)
+Proposal: [`docs/proposal.md`](docs/proposal.md) (earlier versions in [`docs/archive/`](docs/archive/))
 
 ## How to run
 
@@ -72,7 +72,7 @@ comes back as "not stated".
 - Rule-based outcome, focused questions for unknown must-haves, short model-written explanation
 - API calls logged with token usage in `data/logs/llm_calls.jsonl`
 
-## Planned next
+## Planned next (after the Dec 5 checkpoint)
 
 - **"Which should I choose?" mode.** Today a poll has one product. Next, the shopper can add 2-4
   products; friends swipe through one card per product and leave one overall comment. Each product
