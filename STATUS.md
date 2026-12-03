@@ -39,4 +39,5 @@ _Draft — update before pushing on Dec 5._
 
 ## Blocking / risks
 
-- Many retailer sites block scripted requests; pasting page text is the fallback for now.
+- Many retailer sites (e.g. Amazon) block scripted requests, so screenshots are the main way to add a
+  product. Evidence from screenshots is checked against the model's transcription, not the real page.
