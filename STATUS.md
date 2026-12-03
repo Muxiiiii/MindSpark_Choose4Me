@@ -40,4 +40,3 @@ _Draft — update before pushing on Dec 5._
 ## Blocking / risks
 
 - Many retailer sites block scripted requests; pasting page text is the fallback for now.
-- [Add anything else blocking the team here.]
