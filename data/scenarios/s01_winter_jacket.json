@@ -1,0 +1,30 @@
+{
+  "id": "s01_winter_jacket",
+  "note": "Example from Ciro's 11/30 email: friends comment on color and fit; the page never states a temperature rating. Product page is synthetic for the skeleton; replace with a real saved page.",
+  "brief": {
+    "intended_use": "Daily commute in New York winter (walking + subway)",
+    "budget": 150,
+    "currency": "USD",
+    "must_haves": [
+      {"id": "m1", "text": "Keeps me warm on a New York winter commute, below freezing"},
+      {"id": "m2", "text": "Has a hood"},
+      {"id": "m3", "text": "Machine washable"}
+    ],
+    "owned_items": "A light wool coat that is not warm enough",
+    "main_uncertainty": "Whether it is actually warm enough"
+  },
+  "product": {
+    "url": null,
+    "title": "Everyday Quilted Puffer Jacket",
+    "price": 129.0,
+    "currency": "USD",
+    "page_text": "Everyday Quilted Puffer Jacket\n$129.00\nColor: Sage Green\nA relaxed puffer with a boxy fit, made for everyday wear.\nShell: 100% nylon. Padding: 100% polyester.\nDetachable hood with adjustable drawcord.\nTwo zip hand pockets.\nCare: Machine wash cold, tumble dry low.\nFree returns within 30 days."
+  },
+  "comments": [
+    {"id": "c1", "author": "Amy", "vote": "support", "text": "Love the green, so cute on you!"},
+    {"id": "c2", "author": "Ben", "vote": "support", "text": "The boxy fit is very in right now."},
+    {"id": "c3", "author": "Chloe", "vote": "support", "text": "Go for it, the color is perfect."},
+    {"id": "c4", "author": "Dan", "vote": "not_sure", "text": "Looks nice but polyester padding might not be warm enough for January."},
+    {"id": "c5", "author": "Eve", "vote": "support", "text": "Hood is a plus for snowy days."}
+  ]
+}

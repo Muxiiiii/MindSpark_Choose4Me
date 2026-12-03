@@ -1,0 +1,77 @@
+"""Rules decide the outcome; the model only explains it.
+
+Rules (in order):
+1. any must-have not_met            -> do_not_buy_now
+2. price known and over budget      -> do_not_buy_now
+3. any must-have not_stated         -> check_first (+ one focused question each)
+4. price unknown and a budget given -> check_first
+5. otherwise                        -> buy
+
+Friend comments never flip a rule; they are shown next to the must-have they
+bear on, and a friend 'concern' on a met must-have is surfaced as a question.
+"""
+from __future__ import annotations
+
+import json
+
+from . import llm, prompts
+from .schemas import Brief, CommentLink, DecisionResult, MustHaveCheck, Product
+
+
+def decide(brief: Brief, product: Product, checks: list[MustHaveCheck],
+           links: list[CommentLink], votes: dict[str, int]) -> DecisionResult:
+    mh = {m.id: m.text for m in brief.must_haves}
+    questions: list[str] = []
+    budget_note = ""
+
+    over_budget = (brief.budget is not None and product.price is not None
+                   and product.price > brief.budget)
+    price_unknown = brief.budget is not None and product.price is None
+
+    if over_budget:
+        budget_note = f"Price {product.price} is over your budget of {brief.budget} {brief.currency}."
+    elif price_unknown:
+        budget_note = "Price could not be confirmed from the page."
+        questions.append("What is the final price for the size/color you want?")
+
+    for c in checks:
+        if c.status == "not_stated":
+            questions.append(f"The page does not say whether it meets: \"{mh.get(c.must_have_id, c.must_have_id)}\". "
+                             "Check this before buying.")
+    for link in links:
+        if link.must_have_id and link.stance == "concern":
+            status = next((c.status for c in checks if c.must_have_id == link.must_have_id), None)
+            if status == "met":
+                questions.append(f"A friend raised a concern about \"{mh[link.must_have_id]}\" "
+                                 f"(\"{link.excerpt}\") even though the page says it is met.")
+
+    if any(c.status == "not_met" for c in checks) or over_budget:
+        outcome = "do_not_buy_now"
+    elif any(c.status == "not_stated" for c in checks) or price_unknown:
+        outcome = "check_first"
+    else:
+        outcome = "buy"
+
+    result = DecisionResult(outcome=outcome, checks=checks, comment_links=links,
+                            vote_counts=votes, questions=questions, budget_note=budget_note)
+    result.explanation = explain(brief, result)
+    return result
+
+
+def explain(brief: Brief, result: DecisionResult) -> str:
+    facts = {
+        "outcome": result.outcome,
+        "must_haves": [{"text": m.text, **next(c.model_dump() for c in result.checks if c.must_have_id == m.id)}
+                       for m in brief.must_haves],
+        "friend_comments_on_must_haves": [l.model_dump() for l in result.comment_links if l.must_have_id],
+        "taste_comment_count": sum(1 for l in result.comment_links if not l.must_have_id),
+        "votes": result.vote_counts,
+        "budget_note": result.budget_note,
+    }
+    raw = llm.call_json(prompts.EXPLAIN_SYSTEM, json.dumps(facts, ensure_ascii=False), task="explain")
+    if raw and isinstance(raw.get("explanation"), str):
+        return raw["explanation"]
+    # Template fallback (mock mode or model failure).
+    n = {s: sum(1 for c in result.checks if c.status == s) for s in ("met", "not_met", "not_stated")}
+    return (f"Outcome: {result.outcome}. Must-haves met: {n['met']}, not met: {n['not_met']}, "
+            f"not stated on the page: {n['not_stated']}. {result.budget_note}").strip()

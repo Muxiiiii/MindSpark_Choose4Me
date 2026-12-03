@@ -1,0 +1,11 @@
+[theme]
+base = "light"
+primaryColor = "#16161D"
+backgroundColor = "#F5F4FA"
+secondaryBackgroundColor = "#EFEEF5"
+textColor = "#16161D"
+
+[server]
+# Rerun the app automatically when a file changes (together with the module reset at the top of
+# app/streamlit_app.py, edits to core/ show up without restarting).
+runOnSave = true

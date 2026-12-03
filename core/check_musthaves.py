@@ -1,0 +1,58 @@
+"""Must-have check: the core of decision support.
+
+For each must-have in the brief -> met / not_met / not_stated, with an exact
+quote from the page. The model proposes; code verifies the quote appears on
+the page. A failed quote is downgraded to not_stated.
+
+TODO (owner: must-have check):
+- handle numeric must-haves (e.g. "under 2 lbs") against extracted specs
+- add a second pass for long pages (chunking)
+"""
+from __future__ import annotations
+
+from . import llm, prompts
+from .evidence import quote_in_text
+from .schemas import Brief, MustHaveCheck, Product
+
+MAX_PAGE_CHARS = 30000  # pasted store pages are long; gpt-4o-mini handles this cheaply
+
+
+def _format_must_haves(brief: Brief) -> str:
+    return "\n".join(f"- {m.id}: {m.text}" for m in brief.must_haves)
+
+
+def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
+    raw = llm.call_json(
+        prompts.MUST_HAVE_SYSTEM,
+        prompts.MUST_HAVE_USER.format(
+            must_haves=_format_must_haves(brief),
+            page_text=product.page_text[:MAX_PAGE_CHARS],
+        ),
+        task="check_must_haves",
+    )
+    proposed = {}
+    if raw and isinstance(raw.get("checks"), list):
+        for item in raw["checks"]:
+            try:
+                c = MustHaveCheck(**item)
+                proposed[c.must_have_id] = c
+            except Exception:
+                continue
+
+    results = []
+    for m in brief.must_haves:
+        c = proposed.get(m.id)
+        if c is None:
+            results.append(MustHaveCheck(must_have_id=m.id, status="not_stated",
+                                         note="no model answer for this must-have"))
+            continue
+        if c.status in ("met", "not_met") and not quote_in_text(c.evidence, product.page_text):
+            results.append(MustHaveCheck(
+                must_have_id=m.id, status="not_stated", evidence=None,
+                note=f"model said {c.status} but its quote was not found on the page",
+            ))
+            continue
+        if c.status == "not_stated":
+            c = c.model_copy(update={"evidence": None})
+        results.append(c)
+    return results

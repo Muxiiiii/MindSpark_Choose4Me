@@ -1,0 +1,54 @@
+"""Break a product page down into a card friends can read without opening the link.
+
+The model proposes a title, price and 3-5 highlights; code keeps a highlight only
+if its evidence quote is really on the page, and keeps a price only if that number
+appears on the page. Anything the user typed (name, price) wins over the model.
+"""
+from __future__ import annotations
+
+import re
+
+from . import llm, prompts
+from .evidence import quote_in_text
+from .schemas import Product
+
+MAX_PAGE_CHARS = 30000
+GENERIC_TITLES = {"amazon.com", "amazon", "home", "shop", "product"}
+
+
+def _price_on_page(price: float, page_text: str) -> bool:
+    text = page_text.replace(",", "")
+    candidates = {f"{price:.2f}", f"{price:g}"}
+    if price == int(price):
+        candidates.add(str(int(price)))
+    return any(re.search(rf"(?<![\d.]){re.escape(c)}(?![\d])", text) for c in candidates)
+
+
+def summarize(product: Product) -> Product:
+    raw = llm.call_json(prompts.SUMMARY_SYSTEM, product.page_text[:MAX_PAGE_CHARS], task="summarize")
+    updates: dict = {}
+    if raw:
+        title = raw.get("title")
+        if title and (not product.title or product.title.strip().lower() in GENERIC_TITLES):
+            updates["title"] = title.strip()
+        if raw.get("brand") and not product.brand:
+            updates["brand"] = str(raw["brand"]).strip()
+        if product.price is None and isinstance(raw.get("price"), (int, float)):
+            if _price_on_page(float(raw["price"]), product.page_text):
+                updates["price"] = float(raw["price"])
+                updates["currency"] = product.currency or raw.get("currency")
+        highlights = []
+        for h in raw.get("highlights") or []:
+            if isinstance(h, dict) and h.get("text") and quote_in_text(h.get("evidence"), product.page_text):
+                highlights.append(str(h["text"]).strip())
+        updates["highlights"] = highlights[:5]
+
+    if not (updates.get("title") or product.title):
+        first = next((ln.strip() for ln in product.page_text.splitlines() if ln.strip()), "")
+        updates["title"] = first[:80] or "Product"
+    return product.model_copy(update=updates)
+
+
+def too_thin(product: Product, min_highlights: int = 2, min_chars: int = 250) -> bool:
+    """True if we found little beyond a name and price, so must-have checks would mostly be 'not stated'."""
+    return len(product.highlights) < min_highlights or len(product.page_text) < min_chars

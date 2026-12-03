@@ -1,0 +1,18 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# runtime data (polls and API logs are created when you run the app)
+data/polls/
+data/logs/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
