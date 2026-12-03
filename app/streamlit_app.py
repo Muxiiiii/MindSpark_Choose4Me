@@ -89,8 +89,6 @@ def shopper_view() -> None:
 
     with st.container(key="card_product"):
         theme.step(2, "The product", LIME)
-        url = st.text_input("Product link (optional)",
-                            placeholder="So friends can open the page — e.g. https://www.amazon.com/dp/…")
         shots = st.file_uploader(
             "Screenshots of the product page",
             type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True,
@@ -98,6 +96,8 @@ def shopper_view() -> None:
                  "the product. Include the title, price and the 'About this item' / details part.")
         st.caption("Take 1–3 screenshots showing the title, price and product details. "
                    "Stores that allow it can also be read from the link alone.")
+        url = st.text_input("Product link (optional)",
+                            placeholder="So friends can open the page — e.g. https://www.amazon.com/dp/…")
         with st.expander("Other options: paste page text, product photo, fix name or price"):
             pasted = st.text_area(
                 "Product page text",
