@@ -348,10 +348,57 @@ def result_view(poll_id: str) -> None:
                     f'<h4 style="margin:0">Taste & other comments</h4>{items}</div>', unsafe_allow_html=True)
 
 
+def login_view() -> None:
+    logo_path = Path(__file__).resolve().parent / "choose4me-logo.png"
+    logo_data = base64.b64encode(logo_path.read_bytes()).decode("ascii")
+    st.markdown('''<style>
+    .st-key-card_login {max-width:480px;margin:0 auto;}
+    .login-brand {display:flex;align-items:center;justify-content:flex-start;gap:14px;margin:0 0 20px;}
+    .login-brand img {width:72px;height:auto;border-radius:15px;}
+    .login-title {font-size:2.7rem;font-weight:800;line-height:1.05;letter-spacing:-.055em;margin:12px 0;}
+    .login-note {color:#6B6B78;font-size:.95rem;line-height:1.6;margin-bottom:24px;}
+    .login-footer {text-align:center;color:#6B6B78;font-size:.8rem;margin:24px 0;}
+    </style>''', unsafe_allow_html=True)
+    with st.container(key="card_login"):
+        st.markdown(f'<div class="login-brand"><img src="data:image/png;base64,{logo_data}" alt="Choose4Me"><span class="c4m-pill" style="background:#CDB4F6;border:0;margin:0">A little clarity, together.</span></div>',
+                    unsafe_allow_html=True)
+        st.markdown('<div class="login-title">Good choices<br>start here.</div>'
+                    '<div class="login-note">Bring your wishlist. Get a fresh perspective.<br>'
+                    'Decide with a little help from your friends.</div>', unsafe_allow_html=True)
+        st.subheader("Welcome back")
+        st.caption("Preview only · No real account or password required.")
+        with st.form("login_preview", border=False):
+            email = st.text_input("Email address", placeholder="you@example.com")
+            st.text_input("Password", type="password", placeholder="Use any demo password")
+            submitted = st.form_submit_button("Log in →", type="primary", use_container_width=True)
+        if submitted:
+            address = email.strip()
+            if "@" not in address or "." not in address.rsplit("@", 1)[-1]:
+                st.error("Enter an email address to try the preview, or continue as a guest.")
+            else:
+                st.session_state["demo_user"] = address.split("@", 1)[0]
+                st.rerun()
+        st.caption("Just looking around?")
+        if st.button("Continue as a guest", use_container_width=True):
+            st.session_state["demo_user"] = "Guest"
+            st.rerun()
+    st.markdown('<div class="login-footer">Your needs. Your friends. Your choice.</div>', unsafe_allow_html=True)
+
+
 params = st.query_params
 if "poll" in params:
     friend_view(params["poll"])
 elif "result" in params:
     result_view(params["result"])
 else:
-    shopper_view()
+    if "demo_user" not in st.session_state:
+        login_view()
+    else:
+        greeting, logout = st.columns([3, 1])
+        greeting.caption(f"Hi, {st.session_state['demo_user']} · Demo session")
+        if logout.button("Log out", use_container_width=True):
+            st.session_state.pop("demo_user", None)
+            st.session_state.pop("created_poll", None)
+            st.session_state.pop("pending_poll", None)
+            st.rerun()
+        shopper_view()
