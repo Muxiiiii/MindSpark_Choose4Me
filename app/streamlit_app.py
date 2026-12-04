@@ -38,6 +38,59 @@ from core.summarize import summarize, too_thin  # noqa: E402
 st.set_page_config(page_title="Choose4Me", page_icon="🛍️", layout="centered")
 theme.apply()
 
+with st.expander("AI settings · API key & model", expanded=False):
+    st.caption("Expand to configure your AI. Click the title again to minimize; your settings stay active.")
+    ai_provider = st.selectbox("Provider", ["gemini", "mock", "openai"])
+    if ai_provider == "gemini":
+        def load_gemini_models():
+            import requests
+            key = st.session_state.get("key_gemini", "").strip()
+            if not key:
+                st.session_state["models_status"] = "Enter your API key first."
+                return
+            try:
+                models = []
+                page = None
+                while True:
+                    params = {"pageSize": 100}
+                    if page:
+                        params["pageToken"] = page
+                    response = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
+                                            headers={"x-goog-api-key": key}, params=params, timeout=20)
+                    if response.status_code != 200:
+                        st.session_state["models_status"] = f"Could not load models (HTTP {response.status_code})."
+                        return
+                    data = response.json()
+                    models.extend(m["name"].removeprefix("models/") for m in data.get("models", [])
+                                  if "generateContent" in m.get("supportedGenerationMethods", [])
+                                  and "gemini" in m.get("name", ""))
+                    page = data.get("nextPageToken")
+                    if not page:
+                        break
+                st.session_state["available_gemini_models"] = sorted(set(models))
+                st.session_state["models_status"] = f"Found {len(models)} models. Select one below."
+            except requests.RequestException:
+                st.session_state["models_status"] = "Could not reach Gemini. Try again."
+        st.button("Load available models", on_click=load_gemini_models)
+        if st.session_state.get("models_status"):
+            st.caption(st.session_state["models_status"])
+        available = st.session_state.get("available_gemini_models", [])
+        if available:
+            def select_gemini_model():
+                st.session_state["model_gemini"] = st.session_state["available_model_choice"]
+            st.selectbox("Available models", available, index=None, placeholder="Choose a model",
+                         key="available_model_choice", on_change=select_gemini_model)
+    ai_model = st.text_input("Model", value="gemini-3.5-flash-lite" if ai_provider == "gemini" else "gpt-4o-mini",
+                             key=f"model_{ai_provider}")
+    ai_key = st.text_input("API key", type="password", key=f"key_{ai_provider}")
+    st.caption("Key stays in this browser session on the local server. Requests go to your selected provider.")
+    if ai_provider != "mock" and not ai_key.strip():
+        st.info("Enter your API key before uploading screenshots or analyzing a product.")
+    def clear_api_key():
+        st.session_state[f"key_{ai_provider}"] = ""
+    st.button("Clear API key", on_click=clear_api_key)
+llm.configure(ai_provider, ai_key, ai_model)
+
 VOTE_STYLE = {"support": (LIME, INK, "♥ Buy it"), "against": (ORANGE, "#fff", "✕ Not now"),
               "not_sure": (PURPLE, INK, "? Not sure")}
 STANCE_ICON = {"supports": "👍", "concern": "⚠️", "neutral": "💬"}
@@ -140,8 +193,8 @@ def shopper_view() -> None:
             with st.spinner("Reading your screenshots…"):
                 text = vision.transcribe(shot_urls)
             if not text:
-                st.error("Couldn't read the screenshots. Reading images needs LLM_MODE=openai and a vision "
-                         "model (e.g. gpt-4o-mini). You can paste the page text instead.")
+                st.error("Couldn't read the screenshots. Choose Gemini or OpenAI in AI settings and enter "
+                         "a key for a model that supports images. You can paste the page text instead.")
                 return
             if pasted.strip():
                 text += "\n\n" + pasted.strip()

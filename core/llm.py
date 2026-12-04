@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from contextvars import ContextVar
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -20,16 +21,28 @@ from dotenv import load_dotenv
 load_dotenv()
 
 LOG_PATH = Path(__file__).resolve().parent.parent / "data" / "logs" / "llm_calls.jsonl"
+_settings = ContextVar("llm_settings", default=None)
+
+
+def configure(provider: str, api_key: str, model: str) -> None:
+    """Set credentials for this execution context, without changing process env."""
+    _settings.set((provider, api_key.strip(), model.strip()))
 
 
 def mode() -> str:
+    if _settings.get() is not None:
+        return _settings.get()[0]
     m = os.getenv("LLM_MODE", "").strip().lower()
-    if m in {"openai", "mock"}:
+    if m in {"openai", "gemini", "mock"}:
         return m
     return "openai" if os.getenv("OPENAI_API_KEY") else "mock"
 
 
 def model_name() -> str:
+    if _settings.get() is not None:
+        return _settings.get()[2]
+    if mode() == "gemini":
+        return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     return os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 
@@ -51,7 +64,52 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
 
     from openai import OpenAI
 
-    client = OpenAI()
+    settings = _settings.get()
+    key = settings[1] if settings is not None else os.getenv(
+        "GEMINI_API_KEY" if mode() == "gemini" else "OPENAI_API_KEY", "")
+    if not key:
+        raise ValueError("Enter your API key in AI settings before analyzing a product.")
+    if mode() == "gemini":
+        import requests
+        import re
+        model = model_name().removeprefix("models/")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", model):
+            raise ValueError("Choose a valid Gemini model name.")
+        parts = [{"text": user}]
+        for url in images or []:
+            if not url.startswith("data:image/") or ";base64," not in url:
+                raise ValueError("Gemini screenshot input requires an inline image.")
+            prefix, data = url.split(",", 1)
+            parts.append({"inlineData": {"mimeType": prefix[5:].split(";")[0], "data": data}})
+        for attempt in range(retries + 1):
+            try:
+                response = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": key}, timeout=60,
+                    json={"systemInstruction": {"parts": [{"text": system}]},
+                          "contents": [{"role": "user", "parts": parts}],
+                          "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}})
+                body = response.json()
+                if response.status_code != 200:
+                    message = str(body.get("error", {}).get("message", "Request failed")).replace(key, "[redacted]")[:500]
+                    raise RuntimeError(f"Gemini HTTP {response.status_code}: {message}")
+                content = "".join(p.get("text", "") for p in body["candidates"][0]["content"]["parts"] if not p.get("thought"))
+                result = json.loads(content)
+                if not isinstance(result, dict):
+                    raise ValueError("Gemini returned an unexpected response format.")
+                usage = body.get("usageMetadata", {})
+                _log({"task": task, "model": model, "prompt_tokens": usage.get("promptTokenCount"),
+                      "completion_tokens": usage.get("candidatesTokenCount")})
+                return result
+            except RuntimeError:
+                raise
+            except (requests.RequestException, ValueError, KeyError, IndexError):
+                if attempt == retries:
+                    raise RuntimeError("Gemini could not complete the request. Check connectivity or try again.") from None
+    options = dict(api_key=key, timeout=60, max_retries=0)
+    if mode() == "gemini":
+        options["base_url"] = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    client = OpenAI(**options)
     user_content = user
     if images:
         user_content = [{"type": "text", "text": user}] + [
@@ -78,5 +136,10 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
             })
             return json.loads(content)
         except Exception as e:  # network error, bad JSON, rate limit...
-            _log({"task": task, "model": model_name(), "attempt": attempt, "error": repr(e)})
+            # Avoid writing provider error bodies or credentials to disk.
+            _log({"task": task, "model": model_name(), "attempt": attempt, "error": type(e).__name__})
+            if mode() == "gemini" and attempt == retries:
+                detail = getattr(e, "message", "")
+                detail = str(detail).replace(key, "[redacted]")[:600]
+                raise RuntimeError(f"Gemini request failed ({type(e).__name__}): {detail}") from None
     return None
