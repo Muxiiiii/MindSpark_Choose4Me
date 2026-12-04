@@ -1,0 +1,73 @@
+{
+  "id": "s02_rain_jacket",
+  "category": "clothing",
+  "note": "Brief and comments written BEFORE choosing a product page. Fill product.url and product.page_text from a real saved page (paste text or screenshot transcription). Do not edit the brief after seeing the page.",
+  "page_hint": "A rain jacket page (any store) that says 'water-resistant' or 'water-repellent' and does NOT say 'waterproof'. Planted issue: m1 should come out not_met or not_stated, while most friends vote yes.",
+  "brief": {
+    "intended_use": "Biking 20 minutes to class in the rain, spring and fall",
+    "budget": 120,
+    "currency": "USD",
+    "must_haves": [
+      {
+        "id": "m1",
+        "text": "Fully waterproof, not just water-resistant"
+      },
+      {
+        "id": "m2",
+        "text": "Hood that fits over a bike helmet"
+      },
+      {
+        "id": "m3",
+        "text": "Long enough at the back to cover my lower back when I lean forward on the bike"
+      }
+    ],
+    "owned_items": "A cotton hoodie and a cheap poncho that rips",
+    "main_uncertainty": "Whether it keeps me dry in a real downpour"
+  },
+  "product": {
+    "url": null,
+    "title": null,
+    "price": null,
+    "currency": "USD",
+    "source": "pasted",
+    "page_text": ""
+  },
+  "comments": [
+    {
+      "id": "c1",
+      "author": "Amy",
+      "vote": "support",
+      "text": "The yellow is so fun!"
+    },
+    {
+      "id": "c2",
+      "author": "Ben",
+      "vote": "support",
+      "text": "Looks really light, nice for packing."
+    },
+    {
+      "id": "c3",
+      "author": "Chloe",
+      "vote": "against",
+      "text": "Sure, arrive at class soaked, very chic. It only says water resistant."
+    },
+    {
+      "id": "c4",
+      "author": "Dan",
+      "vote": "not_sure",
+      "text": "Only worth it if the hood actually goes over your helmet."
+    },
+    {
+      "id": "c5",
+      "author": "Eve",
+      "vote": "support",
+      "text": "My sister has this brand and loves it."
+    },
+    {
+      "id": "c6",
+      "author": "Finn",
+      "vote": "support",
+      "text": "Go for it"
+    }
+  ]
+}

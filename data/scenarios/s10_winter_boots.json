@@ -1,0 +1,67 @@
+{
+  "id": "s10_winter_boots",
+  "category": "clothing",
+  "note": "Brief and comments written BEFORE choosing a product page. Fill product.url and product.page_text from a real saved page (paste text or screenshot transcription). Do not edit the brief after seeing the page.",
+  "page_hint": "A fashion winter boot page with no temperature rating and vague warmth words like 'cozy' or 'lined', no traction claim. Planted issue: m1 and m3 not stated, and every friend comment is taste (the case Ciro describes in his email).",
+  "brief": {
+    "intended_use": "Walking to the subway in New York snow and slush, December to March",
+    "budget": 200,
+    "currency": "USD",
+    "must_haves": [
+      {
+        "id": "m1",
+        "text": "Keeps feet warm below freezing (temperature rating or insulation stated)"
+      },
+      {
+        "id": "m2",
+        "text": "Waterproof"
+      },
+      {
+        "id": "m3",
+        "text": "Slip-resistant sole for icy sidewalks"
+      }
+    ],
+    "owned_items": "Leather ankle boots that get wet",
+    "main_uncertainty": "Warmth"
+  },
+  "product": {
+    "url": null,
+    "title": null,
+    "price": null,
+    "currency": "USD",
+    "source": "pasted",
+    "page_text": ""
+  },
+  "comments": [
+    {
+      "id": "c1",
+      "author": "Pia",
+      "vote": "support",
+      "text": "These are so cute!!"
+    },
+    {
+      "id": "c2",
+      "author": "Ray",
+      "vote": "support",
+      "text": "Love the faux fur trim."
+    },
+    {
+      "id": "c3",
+      "author": "Sue",
+      "vote": "support",
+      "text": "Very on trend this year."
+    },
+    {
+      "id": "c4",
+      "author": "Ted",
+      "vote": "support",
+      "text": "Cream color is perfect."
+    },
+    {
+      "id": "c5",
+      "author": "Uri",
+      "vote": "support",
+      "text": "Get them before they sell out."
+    }
+  ]
+}
