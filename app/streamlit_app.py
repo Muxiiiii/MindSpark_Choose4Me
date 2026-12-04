@@ -26,6 +26,7 @@ for _name in [m for m in sys.modules if m in ("core", "theme") or m.startswith("
 
 import focused_questions  # noqa: E402
 import theme  # noqa: E402
+import vote_only_note  # noqa: E402
 from swipe import swipe_card  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
 
@@ -314,6 +315,7 @@ def result_view(poll_id: str) -> None:
     if result.budget_note:
         st.caption(result.budget_note)
     votes_bar(result.vote_counts)
+    vote_only_note.show(comments)
 
     st.markdown("### Your must-haves")
     by_id = {c.id: c for c in comments}
@@ -342,7 +344,7 @@ def result_view(poll_id: str) -> None:
                     f'<h4 style="margin:0 0 .4rem;color:#fff">Check before buying</h4><ul>{items}</ul></div>',
                     unsafe_allow_html=True)
 
-    taste = [by_id[l.comment_id] for l in result.comment_links if not l.must_have_id]
+    taste = [by_id[l.comment_id] for l in result.comment_links if not l.must_have_id and by_id[l.comment_id].text.strip()]
     if taste:
         items = "".join(f'<div class="c4m-comment">💬 <b>{esc(c.author)}</b>: {esc(c.text) or "(no comment)"}</div>'
                         for c in taste)
