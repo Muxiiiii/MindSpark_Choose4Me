@@ -1,0 +1,36 @@
+{
+  "id": "s09_headset_two_consoles",
+  "category": "console",
+  "note": "Brief and comments written BEFORE choosing a product page. Fill product.url and product.page_text from a real saved page (paste text or screenshot transcription). Do not edit the brief after seeing the page.",
+  "page_hint": "A wireless gaming headset page that states PS5 compatibility and a mic but does not mention Nintendo Switch. Planted issue: m2 not stated; there are NO friend responses, so the app must work from the brief alone.",
+  "brief": {
+    "intended_use": "One wireless headset for both my PlayStation and my Nintendo Switch",
+    "budget": 100,
+    "currency": "USD",
+    "must_haves": [
+      {
+        "id": "m1",
+        "text": "Works wirelessly with PlayStation 5"
+      },
+      {
+        "id": "m2",
+        "text": "Works wirelessly with Nintendo Switch"
+      },
+      {
+        "id": "m3",
+        "text": "Has a microphone"
+      }
+    ],
+    "owned_items": "Wired earbuds",
+    "main_uncertainty": "Compatibility with both consoles"
+  },
+  "product": {
+    "url": null,
+    "title": null,
+    "price": null,
+    "currency": "USD",
+    "source": "pasted",
+    "page_text": ""
+  },
+  "comments": []
+}

@@ -1,0 +1,67 @@
+{
+  "id": "s05_running_shoes",
+  "category": "clothing",
+  "note": "Brief and comments written BEFORE choosing a product page. Fill product.url and product.page_text from a real saved page (paste text or screenshot transcription). Do not edit the brief after seeing the page.",
+  "page_hint": "A stability running shoe page with half sizes whose current price is ABOVE $130 (e.g. $140-$170). Planted issue: over budget, so the outcome should be do-not-buy-now even though friends like it. Also contains negation in c1 ('not bad').",
+  "brief": {
+    "intended_use": "Training for my first half marathon, about 25 miles a week",
+    "budget": 130,
+    "currency": "USD",
+    "must_haves": [
+      {
+        "id": "m1",
+        "text": "Stability or support shoe (I overpronate)"
+      },
+      {
+        "id": "m2",
+        "text": "Comes in half sizes"
+      },
+      {
+        "id": "m3",
+        "text": "Price within my budget"
+      }
+    ],
+    "owned_items": "Old neutral running shoes with 400 miles on them",
+    "main_uncertainty": "Price"
+  },
+  "product": {
+    "url": null,
+    "title": null,
+    "price": null,
+    "currency": "USD",
+    "source": "pasted",
+    "page_text": ""
+  },
+  "comments": [
+    {
+      "id": "c1",
+      "author": "Sam",
+      "vote": "support",
+      "text": "These are not bad at all, I ran a marathon in them."
+    },
+    {
+      "id": "c2",
+      "author": "Tom",
+      "vote": "against",
+      "text": "Not cushioned enough for long runs if you ask me."
+    },
+    {
+      "id": "c3",
+      "author": "Uma",
+      "vote": "support",
+      "text": "Love the colorway."
+    },
+    {
+      "id": "c4",
+      "author": "Vic",
+      "vote": "support",
+      "text": "Stability shoes are exactly what you need."
+    },
+    {
+      "id": "c5",
+      "author": "Will",
+      "vote": "not_sure",
+      "text": "Get fitted in a store first maybe?"
+    }
+  ]
+}
