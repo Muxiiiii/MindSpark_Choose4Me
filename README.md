@@ -92,6 +92,10 @@ LLM_MODE=mock pytest -q
 - Comment linking: each comment goes to a must-have or "taste"; excerpts are checked against the comment
 - Rule-based outcome, focused questions for unknown must-haves, short model-written explanation
 - API calls logged with token usage in `data/logs/llm_calls.jsonl`
+- - Focused questions (`core/clarify.py`): if an unknown must-have depends on the shopper (e.g. "fits my
+  laptop"), the results page asks one question with an answer box and checks that must-have again
+- Friends who vote without a reason are counted in the vote bar, never used as must-have evidence, and
+  shown as one line: "X friends only voted, without writing a reason" (`core/vote_only.py`)
 
 ## Planned next (after the Dec 5 checkpoint)
 
@@ -107,9 +111,12 @@ See [`STATUS.md`](STATUS.md) for the full list of what is next.
 ## Repository layout
 
 ```
+app/focused_questions.py results page: question + answer box
 app/streamlit_app.py     UI: brief + product, friend poll, results
 app/swipe.py             swipe-card component (HTML/CSS/JS via st.components.v2)
 app/theme.py             colors and styles
+app/vote_only_note.py    results page: "X friends only voted" line
+core/clarify.py          focused questions for unknown must-haves; re-check after an answer
 core/summarize.py        product page -> name, price, verified highlights
 core/vision.py           screenshots -> page text (vision model transcription)
 core/schemas.py          data shapes shared by all modules
@@ -122,6 +129,7 @@ core/llm.py              the only file that calls the model API
 core/prompts.py          all prompts (versioned)
 core/evidence.py         deterministic quote checks
 core/storage.py          file-based poll storage
+core/vote_only.py        friends who voted without a reason
 data/scenarios/          scenario files (brief + page + comments)
 data/pages/              saved product page snapshots
 eval/                    eval set, labels, baseline and results
