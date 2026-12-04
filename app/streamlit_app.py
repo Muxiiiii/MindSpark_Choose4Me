@@ -24,6 +24,7 @@ import streamlit as st  # noqa: E402
 for _name in [m for m in sys.modules if m in ("core", "theme") or m.startswith("core.")]:
     del sys.modules[_name]
 
+import focused_questions  # noqa: E402
 import theme  # noqa: E402
 from swipe import swipe_card  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
@@ -334,6 +335,7 @@ def result_view(poll_id: str) -> None:
         cards.append(f'<div class="c4m-card" style="background:{cbg};color:{cfg}">{inner}</div>')
     st.markdown("".join(cards), unsafe_allow_html=True)
 
+    result = focused_questions.render(brief, product, result, rkey)
     if result.questions:
         items = "".join(f"<li>{esc(q)}</li>" for q in result.questions)
         st.markdown(f'<div class="c4m-outcome" style="background:{BLUE};color:#fff;margin-top:18px">'
