@@ -94,32 +94,36 @@ export default function({data,setTriggerValue,parentElement}) {
     [['against','✕','Not now','#F26A3D'],['not_sure','?','Not sure','#CDB4F6'],['support','♥','Buy it','#E3F36B']].forEach(([v,symbol,label,color])=>{const col=mk('div','vote-col'+(v==='not_sure'?' middle':''));const b=button('vote',symbol,()=>vote(v));b.setAttribute('aria-label',label);b.style.background=color;if(v==='against')b.style.color='white';col.append(b,mk('div','vote-label',label));votes.append(col);});
   }
   if(!data.gallery_only){
-    // Only the text portion of the card votes by swipe. Photos scroll independently.
+    // Vote from the card except the multi-image carousel and interactive controls.
     // Native vertical scrolling remains enabled; canceled gestures never vote.
     const hint=mk('div','counter','Swipe here ← / → to vote');hint.style.cssText='text-align:center;padding:5px 0;color:#6b6b78';body.prepend(hint);
+    if(photos.length<=1){card.style.touchAction='pan-y';const track=card.querySelector('.track');if(track){track.style.touchAction='pan-y';track.style.overflowX='hidden';}}
     let gesture=null;
     const reset=()=>{gesture=null;card.style.transition='transform .15s ease';card.style.transform='';stamp.hidden=true;};
-    body.addEventListener('pointerdown',e=>{if(done||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,locked:false,dx:0};});
-    body.addEventListener('pointermove',e=>{
+    card.addEventListener('pointerdown',e=>{if(done||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0)||e.target.closest('button,.tools')||(photos.length>1&&e.target.closest('.track')))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),locked:false};});
+    card.addEventListener('pointermove',e=>{
       if(!gesture||e.pointerId!==gesture.id||done)return;
       const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
       if(!gesture.locked){
-        if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){reset();return;}
-        if(Math.abs(dx)<18||Math.abs(dx)<1.7*Math.abs(dy))return;
-        gesture.locked=true;body.setPointerCapture(e.pointerId);card.style.transition='none';
+        if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){reset();return;}
+        if(Math.abs(dx)<8||Math.abs(dx)<1.2*Math.abs(dy))return;
+        gesture.locked=true;card.setPointerCapture(e.pointerId);card.style.transition='none';
       }
-      gesture.dx=dx;card.style.transform='translateX('+dx*.75+'px) rotate('+Math.max(-12,Math.min(12,dx/15))+'deg)';
-      if(Math.abs(dx)>45)mark(dx>0?'support':'against');else stamp.hidden=true;
+      gesture.dx=dx;card.style.transform='translateX('+dx+'px) rotate('+Math.max(-12,Math.min(12,dx/15))+'deg)';
+      if(Math.abs(dx)>22)mark(dx>0?'support':'against');else stamp.hidden=true;
     });
-    body.addEventListener('pointerup',e=>{
+    card.addEventListener('pointerup',e=>{
       if(!gesture||e.pointerId!==gesture.id)return;
       const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
-      if(gesture.locked&&Math.abs(dx)>=Math.max(85,body.clientWidth*.28)&&Math.abs(dx)>1.7*Math.abs(dy)){gesture=null;vote(dx>0?'support':'against');}
+      const speed=Math.abs(dx)/Math.max(1,performance.now()-gesture.t);
+      const enough=Math.abs(dx)>=Math.max(48,card.clientWidth*.15)||(Math.abs(dx)>=28&&speed>.45);
+      if(gesture.locked&&enough&&Math.abs(dx)>1.2*Math.abs(dy)){gesture=null;vote(dx>0?'support':'against');}
       else reset();
     });
-    body.addEventListener('pointercancel',reset);
-    body.addEventListener('lostpointercapture',()=>{if(gesture)reset();});
-    body.addEventListener('pointerleave',()=>{if(gesture&&!gesture.locked)reset();});
+    card.addEventListener('pointercancel',reset);
+    card.addEventListener('lostpointercapture',()=>{if(gesture)reset();});
+    card.addEventListener('pointerleave',()=>{if(gesture&&!gesture.locked)reset();});
+    card.addEventListener('click',e=>{if(done){e.preventDefault();e.stopImmediatePropagation();}},true);
   }
   const stack=mk('div','stack');stack.append(card);wrap.append(stack);if(!data.gallery_only)wrap.append(votes);else wrap.classList.add('gallery-only');
   root.append(wrap);
