@@ -39,8 +39,8 @@ def _cached(cache, key, compute, valid=lambda value: True):
 def run_decision(brief: Brief, product: Product, comments: list[Comment],
                  *, cache: dict | None = None) -> DecisionResult:
     requirements = [m.model_dump() for m in brief.must_haves]
-    check_key = _key("checks", requirements, product.page_text)
-    checks = _cached(cache, check_key, lambda: check_must_haves(brief, product),
+    check_key = _key("checks", requirements, product.page_text, product.visual_description, brief.intended_use)
+    checks = _cached(cache, check_key, lambda: check_must_haves(brief, product) if requirements else [],
                      lambda rows: all(c.note != "no model answer for this must-have" for c in rows))
     links = _cached(cache, _key("links", requirements, [c.model_dump() for c in comments]),
                     lambda: link_comments(brief, comments))
