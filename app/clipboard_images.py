@@ -23,6 +23,8 @@ export default function({parentElement, data, setStateValue}) {
   status.textContent = images.length + ' / 3 images · PNG, JPG, WEBP · 12 MB each';
   const gallery = document.createElement('div');
   gallery.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px';
+  function renderGallery() {
+  gallery.replaceChildren();
   images.forEach((src,i) => {
     const item = document.createElement('div'); item.style.cssText = 'position:relative;width:100px;height:100px';
     const img = document.createElement('img'); img.src = src; img.alt = 'Product image '+(i+1);
@@ -30,10 +32,12 @@ export default function({parentElement, data, setStateValue}) {
     const remove = document.createElement('button'); remove.type='button'; remove.textContent='×';
     remove.setAttribute('aria-label','Remove image '+(i+1));
     remove.style.cssText='position:absolute;top:2px;right:2px;border:1px solid #ddd;border-radius:50%;background:white;color:#16161d;width:26px;height:26px;cursor:pointer';
-    remove.onclick = () => { images.splice(i,1); setStateValue('images',[...images]); };
+    remove.onclick = () => { if (busy) return; images.splice(i,1); renderGallery(); status.textContent = images.length + ' / 3 images · Saving…'; setStateValue('images',[...images]); };
     item.append(img,remove); gallery.append(item);
   });
+  }
   let busy = false;
+  renderGallery();
   async function addFiles(files) {
     if (busy) return;
     busy = true;
@@ -58,14 +62,26 @@ export default function({parentElement, data, setStateValue}) {
             const ctx = canvas.getContext('2d', {alpha:false});
             ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
             ctx.drawImage(photo,0,0,canvas.width,canvas.height);
-            value = canvas.toDataURL('image/jpeg', 0.86);
-            if (value.length > 1200000) value = canvas.toDataURL('image/jpeg', 0.74);
+            const encode = quality => new Promise((resolve,reject) => {
+              canvas.toBlob(blob => {
+                if (!blob) { reject(new Error('Image encoding failed')); return; }
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+              }, 'image/jpeg', quality);
+            });
+            value = await encode(0.86);
+            if (value.length > 1200000) value = await encode(0.74);
           } finally { URL.revokeObjectURL(url); }
           images.push(value); changed=true;
+          renderGallery();
+          status.textContent = images.length + " / 3 images · Preparing…";
         } catch (_) { skipped=true; }
       }
       if (changed) {
         status.textContent = images.length + ' / 3 images · Saving…';
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         setStateValue('images',[...images]);
       } else if (!skipped) {
         status.textContent = images.length + ' / 3 images';
@@ -96,8 +112,19 @@ def paste_images(key: str) -> list[bytes]:
     images = getattr(result, "images", None)
     if isinstance(images, list):
         st.session_state[state_key] = images[:3]
+    return saved_images(key)
+
+
+@st.fragment
+def image_picker(key: str) -> None:
+    """Only rerun the picker on an image change, not the full shopper page."""
+    paste_images(key)
+
+
+def saved_images(key: str) -> list[bytes]:
+    """Read current images at poll submission, including fragment updates."""
     output = []
-    for value in st.session_state.get(state_key, []):
+    for value in st.session_state.get(key + "_saved", []):
         try:
             prefix, encoded = value.split(",", 1)
             if prefix.startswith("data:image/") and len(encoded) <= 16000000:
