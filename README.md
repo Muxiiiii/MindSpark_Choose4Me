@@ -30,14 +30,7 @@ cp .env.example .env               # then add your Gemini or OpenAI key (see bel
 ### API key (Gemini or OpenAI)
 
 Every model call goes through one file, `core/llm.py`. You can use **Gemini** (Google; has a free tier)
-or **OpenAI**. There are two ways to give the app a key:
-
-**A. In the page (quickest).** Run the app, open **AI settings · API key & model** at the top of the
-create page, pick a provider, paste your key and pick a model. The key stays in your browser session
-only. Friends never see this box.
-
-**B. In `.env` (so you never have to type it).** Open `.env` (it is hidden in Finder; open it with
-`open -e .env` on a Mac) and fill in one of these:
+or **OpenAI**. Configure the server once using Streamlit Cloud Secrets or a local `.env` file. Users do not enter keys or select models. For local development, fill in one of these:
 
 ```
 # Gemini (free tier): get a key at https://aistudio.google.com/apikey
@@ -51,14 +44,14 @@ OPENAI_API_KEY=sk-...your key...
 OPENAI_MODEL=gpt-4o-mini
 ```
 
-If the key box in the page is left empty, the app uses the key from `.env`. Screenshot input needs a
+Screenshot input needs a
 model that accepts images (Gemini Flash models and gpt-4o-mini do). Check it works:
 `python scripts/run_scenario.py` should print the mode on the first line.
 
 `.env` is in `.gitignore`, so the key is never committed. Each call's token usage is logged to
 `data/logs/llm_calls.jsonl`. Use the same provider and model for a whole eval run, so results compare.
 
-**No key?** Set `LLM_MODE=mock` (or pick **mock** in AI settings). The app and tests run without any
+**No key?** Set `LLM_MODE=mock` . The app and tests run without any
 API call, but nothing can be verified: every must-have comes back as "not stated", and screenshot input
 is not available.
 
@@ -116,7 +109,7 @@ LLM_MODE=mock pytest -q
   several products: **Pick one** (tap a card) or **Swipe** (one card per product, one reason at the end)
 - Results page: a one-line headline that contrasts friends' votes with the must-have check; with
   several products, a side-by-side comparison, the best fit and a tab per product (`core/compare.py`)
-- AI settings box (provider, model, key) on the shopper's pages only; empty key falls back to `.env`
+- Server-managed AI credentials and model configuration
 - Must-have check with the model (Gemini or OpenAI); quotes that are not on the page are downgraded to "not stated"
 - Comment linking: each comment goes to a must-have or "taste"; excerpts are checked against the comment
 - Rule-based outcome, focused questions for unknown must-haves, short model-written explanation
@@ -155,7 +148,7 @@ core/feedback.py         comment -> must-have or taste
 core/decide.py           outcome rules + explanation
 core/pipeline.py         runs the whole decision path
 core/llm.py              the only file that calls the model API (Gemini, OpenAI or mock)
-app/ai_settings.py       AI settings box: provider, model and key in the page
+app/ai_settings.py       Server-managed AI configuration
 core/prompts.py          all prompts (versioned)
 core/evidence.py         deterministic quote checks
 core/storage.py          file-based poll storage (one or several products per poll)
