@@ -37,18 +37,39 @@ export default function({parentElement, data, setStateValue}) {
   async function addFiles(files) {
     if (busy) return;
     busy = true;
+    status.textContent = "Preparing images…";
     let changed = false, skipped = false;
     try {
       for (const file of files) {
         if (images.length >= 3 || !file || file.size > 12000000 || !['image/png','image/jpeg','image/webp'].includes(file.type)) { skipped=true; continue; }
         try {
-          const value = await new Promise((resolve,reject) => {
-            const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=reject; reader.readAsDataURL(file);
-          });
+          // Compress before sending anything through Streamlit's widget state.
+          const url = URL.createObjectURL(file);
+          let value;
+          try {
+            const photo = new Image();
+            await new Promise((resolve,reject) => {
+              photo.onload=resolve; photo.onerror=reject; photo.src=url;
+            });
+            const scale = Math.min(1, 1600 / photo.naturalWidth, 3200 / photo.naturalHeight);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+            const ctx = canvas.getContext('2d', {alpha:false});
+            ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.drawImage(photo,0,0,canvas.width,canvas.height);
+            value = canvas.toDataURL('image/jpeg', 0.86);
+            if (value.length > 1200000) value = canvas.toDataURL('image/jpeg', 0.74);
+          } finally { URL.revokeObjectURL(url); }
           images.push(value); changed=true;
         } catch (_) { skipped=true; }
       }
-      if (changed) setStateValue('images',[...images]);
+      if (changed) {
+        status.textContent = images.length + ' / 3 images · Saving…';
+        setStateValue('images',[...images]);
+      } else if (!skipped) {
+        status.textContent = images.length + ' / 3 images';
+      }
       if (skipped) status.textContent='Maximum 3 images, PNG/JPG/WEBP, 12 MB each.';
     } finally { busy=false; input.value=''; }
   }
