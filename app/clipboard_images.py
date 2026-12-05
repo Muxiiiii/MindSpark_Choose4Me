@@ -1,4 +1,4 @@
-"""Paste images directly from the clipboard, without saving a file."""
+"""Unified file selection, drag-and-drop and clipboard image input."""
 import base64
 import streamlit as st
 
@@ -8,27 +8,62 @@ export default function({parentElement, data, setStateValue}) {
   let images = Array.isArray(data.images) ? [...data.images] : [];
   const area = document.createElement('div');
   area.tabIndex = 0;
-  area.textContent = 'Click here, then Ctrl+V / Cmd+V to paste an image';
-  area.style.cssText = 'border:2px dashed #aaa;border-radius:12px;padding:16px;cursor:text;text-align:center';
-  const clear = document.createElement('button');
-  clear.textContent = 'Clear pasted images';
-  clear.style.cssText = 'margin-top:8px;padding:6px 12px';
-  clear.onclick = () => { images = []; setStateValue('images', images); };
-  area.addEventListener('paste', async (event) => {
-    const files = Array.from(event.clipboardData.items).filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
-    if (!files.length) return;
-    event.preventDefault();
-    for (const file of files) {
-      if (images.length >= 3 || !file || file.size > 12000000) continue;
-      const value = await new Promise((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => resolve(reader.result);
-        reader.onerror = reject; reader.readAsDataURL(file);
-      });
-      images.push(value);
-    }
-    setStateValue('images', images);
+  area.style.cssText = 'border:1.5px dashed #b5b2c5;border-radius:16px;padding:22px 16px;background:#f8f7fc;text-align:center;outline-offset:3px';
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/png,image/jpeg,image/webp'; input.multiple = true; input.hidden = true;
+  const button = document.createElement('button');
+  button.type = 'button'; button.textContent = '＋ Add images';
+  button.style.cssText = 'border:1px solid #d4d0df;border-radius:10px;background:white;color:#16161d;font-weight:600;padding:10px 18px;cursor:pointer';
+  const hint = document.createElement('div');
+  hint.textContent = 'Drag & drop or click here and paste (Ctrl+V / Cmd+V)';
+  hint.style.cssText = 'font-size:13px;color:#6b6b78;margin-top:10px';
+  const status = document.createElement('div');
+  status.setAttribute('role','status');
+  status.style.cssText = 'font-size:12px;color:#6b6b78;margin-top:6px';
+  status.textContent = images.length + ' / 3 images · PNG, JPG, WEBP · 12 MB each';
+  const gallery = document.createElement('div');
+  gallery.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px';
+  images.forEach((src,i) => {
+    const item = document.createElement('div'); item.style.cssText = 'position:relative;width:100px;height:100px';
+    const img = document.createElement('img'); img.src = src; img.alt = 'Product image '+(i+1);
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;background:white;border-radius:10px';
+    const remove = document.createElement('button'); remove.type='button'; remove.textContent='×';
+    remove.setAttribute('aria-label','Remove image '+(i+1));
+    remove.style.cssText='position:absolute;top:2px;right:2px;border:1px solid #ddd;border-radius:50%;background:white;color:#16161d;width:26px;height:26px;cursor:pointer';
+    remove.onclick = () => { images.splice(i,1); setStateValue('images',[...images]); };
+    item.append(img,remove); gallery.append(item);
   });
-  parentElement.append(area, clear);
+  let busy = false;
+  async function addFiles(files) {
+    if (busy) return;
+    busy = true;
+    let changed = false, skipped = false;
+    try {
+      for (const file of files) {
+        if (images.length >= 3 || !file || file.size > 12000000 || !['image/png','image/jpeg','image/webp'].includes(file.type)) { skipped=true; continue; }
+        try {
+          const value = await new Promise((resolve,reject) => {
+            const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=reject; reader.readAsDataURL(file);
+          });
+          images.push(value); changed=true;
+        } catch (_) { skipped=true; }
+      }
+      if (changed) setStateValue('images',[...images]);
+      if (skipped) status.textContent='Maximum 3 images, PNG/JPG/WEBP, 12 MB each.';
+    } finally { busy=false; input.value=''; }
+  }
+  button.onclick=()=>input.click();
+  input.onchange=()=>addFiles(Array.from(input.files));
+  area.addEventListener('click',e=>{if(e.target===area || e.target===hint || e.target===status) area.focus();});
+  area.addEventListener('paste',event=>{
+    const files=Array.from(event.clipboardData?.items || []).filter(i=>i.kind==='file' && i.type.startsWith('image/')).map(i=>i.getAsFile());
+    if(files.length){event.preventDefault();addFiles(files);}
+  });
+  area.addEventListener('dragover',event=>{event.preventDefault();area.style.borderColor='#635bd8';});
+  area.addEventListener('dragleave',()=>{area.style.borderColor='#b5b2c5';});
+  area.addEventListener('drop',event=>{event.preventDefault();area.style.borderColor='#b5b2c5';addFiles(Array.from(event.dataTransfer.files));});
+  area.append(input,button,hint,status,gallery);
+  parentElement.append(area);
 }
 """
 _component = st.components.v2.component("c4m_clipboard", js=JS)
