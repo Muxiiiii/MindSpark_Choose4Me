@@ -165,7 +165,7 @@ def over_budget(product, brief) -> bool:
 def product_strip(product, brief=None) -> None:
     is_over = over_budget(product, brief)
     price_color = "#C62828" if is_over else "#6B6B78"
-    price_label = price_text(product.price, product.currency) + (" · Over budget" if is_over else "")
+    price_label = price_text(product.price, product.currency)
     if product.image:
         thumb = f'<img src="{esc(product.image)}" alt="">'
     else:
