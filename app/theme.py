@@ -184,3 +184,15 @@ def mini_card(product, brief, i: int) -> str:
     pills = "".join(f'<span class="c4m-kw" title="{esc(h)}">{esc(h)}</span>' for h in product.highlights[:3])
     return (f'<div class="c4m-mini">{top}<div class="bd"><div class="t">{esc(product.title or f"Product {i + 1}")}</div>'
             f'<div class="p">{esc(price)}</div>{pills}</div></div>')
+
+
+def image_preview(product, key: str) -> None:
+    images = product.images or ([product.image] if product.image else [])
+    if images:
+        with st.popover("View full images", use_container_width=True):
+            import base64
+            for image in images:
+                if image.startswith("data:image/"):
+                    st.image(base64.b64decode(image.split(",", 1)[1]), use_container_width=True)
+                else:
+                    st.image(image, use_container_width=True)
