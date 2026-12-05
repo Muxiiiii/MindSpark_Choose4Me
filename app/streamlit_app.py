@@ -206,7 +206,7 @@ def poll_created_view(poll_id: str) -> None:
         st.session_state.pop("created_poll", None)
         st.rerun()
     brief, products, _ = loaded
-    how = "They browse photos and tap to vote." if len(products) == 1 else "They pick their favorite."
+    how = "They swipe or tap to vote." if len(products) == 1 else "They pick their favorite."
     st.markdown('<div class="c4m-hero">Your poll is ready</div>'
                 f'<div class="c4m-sub">Send the link to friends. {how}</div>',
                 unsafe_allow_html=True)
@@ -276,7 +276,7 @@ def friend_view(poll_id: str) -> None:
     if vote is None:
         name = esc(brief.shopper_name)
         st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Should {name or "your friend"} buy this?</div>'
-                    f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! Swipe photos to browse. Tap a button to vote.</div>',
+                    f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! Swipe photos to browse; swipe the card details or tap to vote.</div>',
                     unsafe_allow_html=True)
         new_vote = swipe_card(card_data(brief, product), key=f"swipe_{poll_id}_{rnd}")
         if new_vote:
@@ -329,8 +329,8 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
     name = esc(brief.shopper_name)
     st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Which one should {name or "your friend"} buy?</div>'
                 f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! '
-                'Pick one, or rate each product.</div>', unsafe_allow_html=True)
-    mode = st.segmented_control("Vote by", ["Pick one", "Rate each"], default="Pick one",
+                'Pick one, or swipe to rate each product.</div>', unsafe_allow_html=True)
+    mode = st.segmented_control("Vote by", ["Pick one", "Swipe"], default="Pick one",
                                 key=f"mode_{poll_id}_{rnd}", label_visibility="collapsed") or "Pick one"
     if st.session_state.get(f"lastmode_{poll_id}") != mode:  # switching modes starts the vote over
         for k in (pkey, ikey, vkey):
