@@ -41,7 +41,7 @@ from swipe import swipe_card  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
 
 from core import compare, extract, storage, vision  # noqa: E402
-from core.pipeline import run_decision  # noqa: E402
+from core.pipeline import run_decision, decision_cache_key  # noqa: E402
 from core.schemas import Brief, MustHave  # noqa: E402
 from core.summarize import summarize, too_thin  # noqa: E402
 
@@ -198,8 +198,7 @@ def read_product(inp: dict, currency: str, label: str):
             with st.spinner(f"Reading {label.rstrip(': ') + ' ' if label else 'your '}screenshots…"):
                 text = vision.transcribe(shot_urls)
             if not text:
-                st.error(f"{tag}Couldn't read the screenshots. Choose Gemini or OpenAI in AI settings and enter "
-                         "a key for a model that supports images. You can paste the page text instead.")
+                st.error(f"{tag}Couldn't read the screenshots. Please try again or paste the page text instead.")
                 return None
             if pasted.strip():
                 text += "\n\n" + pasted.strip()
@@ -471,14 +470,14 @@ def result_view(poll_id: str) -> None:
     theme.product_strip(product)
     st.caption(f"{len(comments)} friend response{'s' if len(comments) != 1 else ''}")
 
-    rkey = f"result_{poll_id}_{len(comments)}"
+    rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     if rkey not in st.session_state:
         if not st.button("Analyze", type="primary", use_container_width=True):
             st.code(f"{base_url()}?poll={poll_id}", language=None)
             st.caption("Friend link above. Analyze once a few friends have voted.")
             return
         with st.spinner("Checking the page against your must-haves…"):
-            st.session_state[rkey] = run_decision(brief, product, comments)
+            st.session_state[rkey] = run_decision(brief, product, comments, cache=st.session_state.setdefault("decision_stages", {}))
         st.rerun()  # redraw without the Analyze button
     result_detail(brief, product, comments, rkey)
 
@@ -489,7 +488,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     per = [[c for c in comments if c.product_index == i] for i in range(n)]
     friends = len(per[0])
     st.caption(f"{n} products · {friends} friend response{'s' if friends != 1 else ''}")
-    rkey = f"result_{poll_id}_{len(comments)}"
+    rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     keys = [f"{rkey}_{i}" for i in range(n)]
     if keys[0] not in st.session_state:
         for product in products:
@@ -500,7 +499,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
             return
         with st.spinner("Checking each product against your must-haves…"):
             for i, product in enumerate(products):
-                st.session_state[keys[i]] = run_decision(brief, product, per[i])
+                st.session_state[keys[i]] = run_decision(brief, product, per[i], cache=st.session_state.setdefault("decision_stages", {}))
         st.rerun()
     results = [st.session_state[k] for k in keys]
 
