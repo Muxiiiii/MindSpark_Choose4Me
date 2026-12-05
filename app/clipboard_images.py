@@ -107,8 +107,19 @@ _component = st.components.v2.component("c4m_clipboard", js=JS)
 
 def paste_images(key: str) -> list[bytes]:
     state_key = key + "_saved"
-    result = _component(key=key, data={"images": st.session_state.get(state_key, [])},
-                        default={"images": []}, on_images_change=lambda: None)
+
+    def sync_images():
+        current = st.session_state.get(key, {})
+        images = current.get("images")
+        if isinstance(images, list):
+            st.session_state[state_key] = images[:3]
+
+    # Read the newly received widget state BEFORE mounting the frontend.
+    # Otherwise data contains the previous run's images and overwrites its preview.
+    sync_images()
+    initial = st.session_state.get(state_key, [])
+    result = _component(key=key, data={"images": initial},
+                        default={"images": []}, on_images_change=sync_images)
     images = getattr(result, "images", None)
     if isinstance(images, list):
         st.session_state[state_key] = images[:3]
