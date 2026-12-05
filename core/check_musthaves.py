@@ -23,11 +23,12 @@ def _format_must_haves(brief: Brief) -> str:
 
 def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
     raw = llm.call_json(
-        prompts.MUST_HAVE_SYSTEM,
+        prompts.MUST_HAVE_SYSTEM + """\nWhen visual observations are supplied, subjective style, color, silhouette and visible occasion fit may be assessed using basis="visual", with evidence=null and a specific note explaining the visible features. Never infer hidden material, comfort, performance, price or factual specifications from appearance. For factual requirements use basis="text" and exact evidence. If unsure use not_stated.""",
         prompts.MUST_HAVE_USER.format(
             must_haves=_format_must_haves(brief),
             page_text=product.page_text[:MAX_PAGE_CHARS],
-        ),
+        )
+        + "\n\nVISUAL OBSERVATIONS:\n" + product.visual_description + "\nINTENDED USE:\n" + brief.intended_use,
         task="check_must_haves",
     )
     proposed = {}
@@ -46,6 +47,11 @@ def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
             results.append(MustHaveCheck(must_have_id=m.id, status="not_stated",
                                          note="no model answer for this must-have"))
             continue
+        if c.basis == "visual" and product.visual_description and c.note.strip():
+            results.append(c.model_copy(update={"evidence": None}))
+            continue
+        if c.basis == "visual":
+            c = c.model_copy(update={"basis": "text", "status": "not_stated", "evidence": None})
         if c.status in ("met", "not_met") and not quote_in_text(c.evidence, product.page_text):
             results.append(MustHaveCheck(
                 must_have_id=m.id, status="not_stated", evidence=None,

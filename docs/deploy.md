@@ -42,5 +42,4 @@ Once deployed, the friend link works on any phone, not only on your laptop.
   the morning of Demo Day and open the app once right before presenting, so it is awake.
 - Changing secrets: app menu (⋮) → **Settings** → **Secrets**. Pushing new code to the branch redeploys
   the app automatically.
-- The AI settings box in the app still works: a key typed there overrides the one in Secrets for that
-  browser session only.
+- All users share the server's configured API key and model. Monitor Gemini quotas and billing; the app does not yet enforce a per-user rate limit.
