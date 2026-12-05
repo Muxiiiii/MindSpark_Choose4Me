@@ -247,6 +247,30 @@ def card_data(brief: Brief, product) -> dict:
     }
 
 
+def rejection_reasons(brief: Brief, key: str) -> list[str]:
+    """Optional, explicit rejection reasons; never preselect a friend's opinion."""
+    options = [m.text for m in brief.must_haves]
+    if brief.budget is not None:
+        options.append("Over budget")
+    if not options:
+        return []
+    return st.pills("What doesn't meet the requirements? (optional)",
+                    list(dict.fromkeys(options)), selection_mode="multi", key=key) or []
+
+
+def rejection_comment(brief: Brief, reasons: list[str], text: str) -> str:
+    # Keep selected reasons in the existing comment pipeline, for old poll compatibility.
+    parts = []
+    for reason in reasons:
+        if reason == "Over budget":
+            parts.append("Over budget")
+        else:
+            parts.append(f"Does not meet must-have: {reason}")
+    if text.strip():
+        parts.append(text.strip())
+    return "; ".join(parts)
+
+
 def friend_view(poll_id: str) -> None:
     loaded = storage.load_products(poll_id)
     if not loaded:
@@ -291,14 +315,17 @@ def friend_view(poll_id: str) -> None:
                 unsafe_allow_html=True)
     with st.form("why"):
         name = st.text_input("Your name")
-        st.markdown(f"**Why?** Most helpful if it's about what {esc(brief.shopper_name) or 'they'} "
-                    f"{'needs' if brief.shopper_name else 'need'}:")
-        st.markdown(" ".join(f'<span class="c4m-pill" style="color:{INK}">{esc(m.text)}</span>'
-                             for m in brief.must_haves), unsafe_allow_html=True)
-        text = st.text_area("Your reason", label_visibility="collapsed",
-                            placeholder="e.g. Looks great, but I'm not sure it's warm enough for January")
+        st.markdown("**Why? (optional)**")
+        reasons = []
+        if vote == "against":
+            reasons = rejection_reasons(brief, f"reject_{poll_id}_{rnd}")
+        else:
+            st.markdown(" ".join(f'<span class="c4m-pill" style="color:{INK}">{esc(m.text)}</span>'
+                                 for m in brief.must_haves), unsafe_allow_html=True)
+        text = st.text_area("Anything else? (optional)",
+                            placeholder="Share your thoughts…")
         if st.form_submit_button("Send", type="primary", use_container_width=True):
-            storage.add_comment(poll_id, name, vote, text)
+            storage.add_comment(poll_id, name, vote, rejection_comment(brief, reasons, text))
             st.session_state[skey] = vote
             st.rerun()
     if st.button("Change my vote"):
@@ -373,10 +400,16 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                     unsafe_allow_html=True)
         with st.form(f"why_pick_{rnd}"):
             author = st.text_input("Your name", value=st.session_state.get(nkey, ""))
+            selected = {}
+            for i, product in enumerate(products):
+                if i != choice:
+                    st.markdown(f"**{compare.short_name(product, i)}**")
+                    selected[i] = rejection_reasons(brief, f"pick_reject_{poll_id}_{rnd}_{choice}_{i}")
             text = st.text_area("Why? (optional)", placeholder="e.g. Warmer, and it has a hood")
             if st.form_submit_button("Send", type="primary", use_container_width=True):
                 votes = [(i, "support" if i == choice else "against",
-                          text if choice in (i, -1) else "") for i in range(n)]
+                          rejection_comment(brief, selected.get(i, []), text if choice in (i, -1) else ""))
+                         for i in range(n)]
                 send(votes, author)
         if st.button("Change my pick"):
             st.session_state.pop(pkey)
@@ -402,9 +435,14 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                 unsafe_allow_html=True)
     with st.form(f"why_swipe_{rnd}"):
         author = st.text_input("Your name", value=st.session_state.get(nkey, ""))
+        selected = {}
+        for j, v, _ in votes:
+            if v == "against":
+                st.markdown(f"**{compare.short_name(products[j], j)}**")
+                selected[j] = rejection_reasons(brief, f"swipe_reject_{poll_id}_{rnd}_{j}")
         text = st.text_area("Why? (optional)", placeholder="e.g. The first one looks warmer, the others are over budget")
         if st.form_submit_button("Send", type="primary", use_container_width=True):
-            send([(j, v, text) for j, v, _ in votes], author)
+            send([(j, v, rejection_comment(brief, selected.get(j, []), text)) for j, v, _ in votes], author)
     if st.button("Start over"):
         votes.clear()
         st.rerun()
