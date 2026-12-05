@@ -47,6 +47,8 @@ class Product(BaseModel):
     price: Optional[float] = None  # None = unknown. Never guess a price.
     currency: Optional[str] = None
     image: Optional[str] = None  # image URL, or a data: URL for an uploaded photo
+    images: list[str] = Field(default_factory=list)
+    visual_description: str = ""
     highlights: list[str] = Field(default_factory=list)  # key facts shown to friends; each verified on the page
     # where page_text came from: "page" (fetched), "pasted" (user copy-paste),
     # "screenshot" (model transcription of the user's screenshots: weaker evidence)
@@ -59,6 +61,7 @@ class MustHaveCheck(BaseModel):
     must_have_id: str
     status: MustHaveStatus
     evidence: Optional[str] = None  # exact quote from product.page_text
+    basis: Literal["text", "visual"] = "text"
     note: str = ""  # short explanation, or why evidence was rejected
 
 
