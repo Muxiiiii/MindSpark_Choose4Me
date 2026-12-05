@@ -163,14 +163,9 @@ def product_inputs(i: int, n: int) -> dict:
     """The input boxes for product i (of n). Product 1 looks exactly like the single-product form."""
     if n > 1:
         st.markdown(f"**Product {i + 1}**")
-    shots = st.file_uploader(
-        "Product images or screenshots",
-        type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key=f"shots_{i}")
-    pasted_images = paste_images(key=f"paste_{i}")
-    images = [f.getvalue() for f in shots] + pasted_images
-    st.caption("Upload or paste up to 3 images per product. Include details if available.")
-    for image in images[:3]:
-        st.image(image, width=160)
+    st.markdown("**Product images or screenshots**")
+    images = paste_images(key=f"paste_{i}")
+    st.caption("Include product details if available.")
     with st.expander("Add name or price (optional)"):
         title = st.text_input("Product name", key=f"title_{i}")
         price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}")
