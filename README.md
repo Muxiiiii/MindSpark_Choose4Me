@@ -1,5 +1,7 @@
 # Choose4Me (Team MindSpark)
 
+Link to our Streamlit App: https://mindsparkchoose4me.streamlit.app/
+
 Choose4Me helps a shopper decide whether to buy a discretionary item. The shopper writes a short
 purchase brief with their **must-haves**, shares a poll with friends, and gets decision support that
 checks the product page against each must-have.
