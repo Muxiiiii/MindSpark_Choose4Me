@@ -39,7 +39,7 @@ import result_headline  # noqa: E402
 import theme  # noqa: E402
 import vote_only_note  # noqa: E402
 from swipe import swipe_card
-from clipboard_images import paste_images  # noqa: E402
+from clipboard_images import image_picker, saved_images  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
 
 from core import compare, extract, storage, vision
@@ -164,22 +164,23 @@ def product_inputs(i: int, n: int) -> dict:
     if n > 1:
         st.markdown(f"**Product {i + 1}**")
     st.markdown("**Product images or screenshots**")
-    images = paste_images(key=f"paste_{i}")
+    image_picker(key=f"paste_{i}")
     st.caption("Include product details if available.")
     with st.expander("Add name or price (optional)"):
         title = st.text_input("Product name", key=f"title_{i}")
         price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}")
     if i < n - 1:
         st.divider()
-    return dict(images=images[:3], title=title, price=price)
+    return dict(image_key=f"paste_{i}", title=title, price=price)
 
 
 def read_product(inp: dict, currency: str, label: str):
-    if not inp["images"]:
+    images = saved_images(inp["image_key"])
+    if not images:
         st.error(f"{label}Add at least one product image.")
         return None
     try:
-        shot_urls = [vision.to_data_url(raw) for raw in inp["images"]]
+        shot_urls = [vision.to_data_url(raw) for raw in images]
         with st.spinner("Reading product images…"):
             details = vision.inspect_images(shot_urls)
         if details is None:
