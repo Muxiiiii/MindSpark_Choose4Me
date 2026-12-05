@@ -89,7 +89,7 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
     settings = _settings.get()
     key = (settings[1] if settings is not None else "") or env_key(mode())
     if not key:
-        raise ValueError("Enter your API key in AI settings before analyzing a product.")
+        raise ValueError("Enter your API key in the server configuration before analyzing a product.")
     if mode() == "gemini":
         import requests
         import re
@@ -114,13 +114,18 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 if response.status_code != 200:
                     message = str(body.get("error", {}).get("message", "Request failed")).replace(key, "[redacted]")[:500]
                     raise RuntimeError(f"Gemini HTTP {response.status_code}: {message}")
+                usage = body.get("usageMetadata", {})
+                _log({"task": task, "provider": "gemini", "model": model, "attempt": attempt,
+                      "prompt_tokens": usage.get("promptTokenCount"),
+                      "completion_tokens": usage.get("candidatesTokenCount"),
+                      "thinking_tokens": usage.get("thoughtsTokenCount", 0),
+                      "cached_tokens": usage.get("cachedContentTokenCount", 0),
+                      "total_tokens": usage.get("totalTokenCount"),
+                      "billable_output_tokens": (usage.get("candidatesTokenCount") or 0) + (usage.get("thoughtsTokenCount") or 0) if usage else None})
                 content = "".join(p.get("text", "") for p in body["candidates"][0]["content"]["parts"] if not p.get("thought"))
                 result = json.loads(content)
                 if not isinstance(result, dict):
                     raise ValueError("Gemini returned an unexpected response format.")
-                usage = body.get("usageMetadata", {})
-                _log({"task": task, "model": model, "prompt_tokens": usage.get("promptTokenCount"),
-                      "completion_tokens": usage.get("candidatesTokenCount")})
                 return result
             except RuntimeError:
                 raise
@@ -154,6 +159,9 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 "latency_s": round(time.time() - t0, 2),
                 "prompt_tokens": getattr(usage, "prompt_tokens", None),
                 "completion_tokens": getattr(usage, "completion_tokens", None),
+                "total_tokens": getattr(usage, "total_tokens", None),
+                "cached_tokens": getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", None),
+                "thinking_tokens": getattr(getattr(usage, "completion_tokens_details", None), "reasoning_tokens", None),
             })
             return json.loads(content)
         except Exception as e:  # network error, bad JSON, rate limit...
