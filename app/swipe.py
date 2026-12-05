@@ -9,15 +9,15 @@ import streamlit as st
 
 CSS = """
 :host { display:block; }
-.wrap { display:flex; flex-direction:column; align-items:center; padding:8px 0 4px;
+.wrap { display:flex; flex-direction:column; align-items:center; padding:8px 0 40px;
   font-family: "Source Sans Pro", system-ui, -apple-system, sans-serif; color:#16161D; user-select:none; }
-.stack { position:relative; width:min(360px, 92vw); height:460px; }
+.stack { position:relative; width:min(360px, 100%); height:auto; isolation:isolate; }
 .back { position:absolute; inset:18px 14px -6px; border-radius:32px; transform:rotate(-4deg); }
 .back.b2 { transform:rotate(3deg); inset:12px 8px 0; }
-.card { position:absolute; inset:0; border-radius:32px; background:#fff; overflow:hidden; touch-action:none;
+.card { position:relative; inset:auto; border-radius:32px; background:#fff; overflow:hidden; touch-action:none;
   box-shadow:0 14px 40px rgba(22,22,29,.14); cursor:grab; display:flex; flex-direction:column; }
 .card.drag { cursor:grabbing; }
-.img { height:120px; background-size:cover; background-position:center; display:flex; align-items:center;
+.img { height:clamp(150px, 35vw, 240px); background-size:contain; background-repeat:no-repeat; background-color:#f5f4f8; background-position:center; display:flex; align-items:center;
   justify-content:center; font-size:72px; font-weight:800; flex-shrink:0; }
 .body { padding:14px 20px 16px; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
 .brand { font-size:13px; color:#6B6B78; }
@@ -32,7 +32,7 @@ CSS = """
 .stamp.yes { left:22px; color:#3E9B2F; border-color:#3E9B2F; }
 .stamp.no { right:22px; color:#F26A3D; border-color:#F26A3D; transform:rotate(12deg); }
 .stamp.maybe { left:50%; top:40%; transform:translateX(-50%); color:#3E4FE0; border-color:#3E4FE0; }
-.btns { display:flex; gap:22px; margin-top:16px; align-items:flex-start; }
+.btns { display:flex; gap:clamp(8px, 4vw, 22px); margin:24px 0 20px; align-items:flex-start; position:relative; z-index:3; width:100%; justify-content:center; }
 .col { display:flex; flex-direction:column; align-items:center; gap:8px; width:72px; }
 .col .btn.small { margin:7px 0; }
 .lbl { font-size:12.5px; color:#6B6B78; white-space:nowrap; }
@@ -70,8 +70,7 @@ export default function(component) {
     data.highlights.forEach((h) => chips.appendChild(mk('span', 'chip', h)));
     body.appendChild(chips);
   }
-  body.appendChild(mk('div', 'label', 'For'));
-  body.appendChild(mk('div', 'need', data.use));
+  if (data.use) { body.appendChild(mk('div', 'label', 'For')); body.appendChild(mk('div', 'need', data.use)); }
   if (data.must_haves && data.must_haves.length) {
     body.appendChild(mk('div', 'label', 'Must-haves'));
     data.must_haves.forEach(m => body.appendChild(mk('div', 'need', '• ' + m)));
@@ -96,7 +95,23 @@ export default function(component) {
   wrap.append(stack, btns);
   parentElement.appendChild(wrap);
   // Fit the card to its content (short cards keep the buttons on the first screen of a phone).
-  requestAnimationFrame(() => { stack.style.height = Math.max(380, img.offsetHeight + body.scrollHeight + 4) + 'px'; });
+  const photos = (data.images || []).filter(Boolean);
+  if (photos.length) {
+    const zoom = mk('button', 'hint', 'View full images');
+    zoom.style.cssText = 'padding:10px 16px;cursor:pointer;margin:8px 0;border:1px solid #aaa;border-radius:10px;background:white';
+    const dialog = mk('dialog');
+    dialog.style.cssText = 'width:min(92vw,760px);max-height:85vh;overflow:auto;border:0;border-radius:12px;padding:12px';
+    const close = mk('button', '', 'Close ×');
+    close.style.cssText = 'position:sticky;top:0;display:block;margin-left:auto;padding:10px;z-index:1';
+    close.onclick = () => dialog.close();
+    dialog.append(close);
+    photos.forEach(src => {const photo = mk('img'); photo.src = src; photo.alt = 'Product image'; photo.style.cssText = 'display:block;width:100%;height:auto;margin:10px 0'; dialog.append(photo);});
+    zoom.onclick = () => dialog.showModal();
+    wrap.insertBefore(zoom, btns); wrap.append(dialog);
+    img.style.cursor = 'zoom-in';
+    img.addEventListener('pointerdown', e => e.stopPropagation());
+    img.addEventListener('click', () => dialog.showModal());
+  }
 
   let done = false;
   const decide = (vote) => {
