@@ -5,12 +5,13 @@ import streamlit as st
 
 CSS = """
 :host { display:block; }
+.c4m-vote-root { width:100%; min-width:0; }
 .wrap { width:min(100%,440px); margin:auto; color:#16161d; font-family:system-ui,sans-serif; padding:0 0 16px; }
 .card { background:white; border-radius:20px; box-shadow:0 5px 20px rgba(22,22,29,.10); overflow:hidden; }
-.track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; touch-action:pan-x pan-y; }
+.track { width:100%; min-width:0; display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; touch-action:pan-x pan-y; }
 .track::-webkit-scrollbar { display:none; }
 .slide { flex:0 0 100%; min-width:0; scroll-snap-align:start; display:flex; justify-content:center; background:#f5f4f8; }
-.slide img { width:100%; height:clamp(105px,23dvh,205px); object-fit:contain; display:block; cursor:zoom-in; }
+.slide img { width:100%; max-width:100%; height:clamp(105px,23dvh,205px); object-fit:contain; display:block; cursor:zoom-in; }
 .tools { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 10px; }
 .nav { display:flex; align-items:center; gap:8px; }
 .nav button,.zoom { border:1px solid #ddd; background:white; color:#16161d; border-radius:9px; min-height:34px; padding:5px 9px; cursor:pointer; font-size:12px; }
@@ -34,7 +35,9 @@ dialog img { display:block; width:100%; height:auto; margin:10px 0; }
 """
 JS = """
 export default function({data,setTriggerValue,parentElement}) {
-  parentElement.replaceChildren();
+  const root = parentElement.querySelector(".c4m-vote-root");
+  if (!root) throw new Error("Vote component mount missing");
+  root.replaceChildren();
   const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const button=(cls,text,action)=>{const e=mk('button',cls,text);e.type='button';e.onclick=action;return e;};
   const wrap=mk('div','wrap'),card=mk('div','card'),body=mk('div','body');
@@ -107,10 +110,10 @@ export default function({data,setTriggerValue,parentElement}) {
     body.addEventListener('pointerleave',()=>{if(gesture&&!gesture.locked)reset();});
   }
   wrap.append(card);if(!data.gallery_only)wrap.append(votes);
-  parentElement.append(wrap);
+  root.append(wrap);
 }
 """
-_swipe = st.components.v2.component("c4m_swipe_card", css=CSS, js=JS)
+_swipe = st.components.v2.component("c4m_swipe_card", html='<div class="c4m-vote-root"></div>', css=CSS, js=JS)
 
 def swipe_card(data: dict, key: str) -> str | None:
     result = _swipe(data=data, key=key, on_vote_change=lambda: None)
