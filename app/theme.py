@@ -94,10 +94,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; color: {INK}; }}
 [class*="st-key-pickcard_"] {{ position:relative; width:100% !important; gap:0; }}
 [class*="st-key-pickcard_"]:hover .c4m-mini {{ border-color:{INK}; box-shadow:0 10px 28px rgba(22,22,29,.12);
   transform:translateY(-2px); }}
-[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] {{ position:absolute; inset:0; z-index:2; margin:0;
-  width:100% !important; height:100% !important; }}
-[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] .stButton,
-[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] button {{ width:100% !important; height:100%; opacity:0; cursor:pointer; }}
+[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] {{ width:100% !important; }}
 [class*="st-key-pickcard_"] [data-testid="stMarkdownContainer"] {{ margin-bottom:0 !important; }}
 .c4m-cardlink {{ position:relative; z-index:3; font-size:.8rem; padding:6px 4px 0; }}
 .c4m-cardlink a {{ color:#6B6B78; }}
