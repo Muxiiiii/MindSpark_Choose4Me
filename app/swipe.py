@@ -1,4 +1,4 @@
-"""Tinder-style swipe card for friends: right = buy it, left = not now, up/button = not sure.
+"""Tinder-style swipe card for friends: right = buy it, left = not now, down = not sure.
 
 Built with st.components.v2 (inline HTML/CSS/JS, no build step). All product text is
 inserted with textContent, never innerHTML, because it comes from web pages and the model.
@@ -11,20 +11,20 @@ CSS = """
 :host { display:block; }
 .wrap { display:flex; flex-direction:column; align-items:center; padding:8px 0 4px;
   font-family: "Source Sans Pro", system-ui, -apple-system, sans-serif; color:#16161D; user-select:none; }
-.stack { position:relative; width:min(360px, 92vw); height:600px; }
+.stack { position:relative; width:min(360px, 92vw); height:460px; }
 .back { position:absolute; inset:18px 14px -6px; border-radius:32px; transform:rotate(-4deg); }
 .back.b2 { transform:rotate(3deg); inset:12px 8px 0; }
 .card { position:absolute; inset:0; border-radius:32px; background:#fff; overflow:hidden; touch-action:none;
   box-shadow:0 14px 40px rgba(22,22,29,.14); cursor:grab; display:flex; flex-direction:column; }
 .card.drag { cursor:grabbing; }
-.img { height:170px; background-size:cover; background-position:center; display:flex; align-items:center;
+.img { height:120px; background-size:cover; background-position:center; display:flex; align-items:center;
   justify-content:center; font-size:72px; font-weight:800; flex-shrink:0; }
-.body { padding:16px 20px 18px; overflow:hidden; display:flex; flex-direction:column; gap:8px; }
+.body { padding:14px 20px 16px; overflow:hidden; display:flex; flex-direction:column; gap:6px; }
 .brand { font-size:13px; color:#6B6B78; }
-.title { font-size:21px; font-weight:800; letter-spacing:-.02em; line-height:1.15; }
+.title { font-size:20px; font-weight:800; letter-spacing:-.02em; line-height:1.15; }
 .price { font-size:17px; font-weight:700; }
 .chips { display:flex; flex-wrap:wrap; gap:6px; }
-.chip { font-size:12.5px; border-radius:999px; padding:4px 10px; }
+.chip { font-size:12.5px; border-radius:999px; padding:3px 10px; border:1px solid #16161D; color:#16161D; background:#fff; }
 .label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#6B6B78; margin-top:4px; }
 .need { font-size:14px; line-height:1.3; }
 .stamp { position:absolute; top:26px; padding:6px 14px; border:4px solid; border-radius:14px; font-size:26px;
@@ -32,12 +32,16 @@ CSS = """
 .stamp.yes { left:22px; color:#3E9B2F; border-color:#3E9B2F; }
 .stamp.no { right:22px; color:#F26A3D; border-color:#F26A3D; transform:rotate(12deg); }
 .stamp.maybe { left:50%; top:40%; transform:translateX(-50%); color:#3E4FE0; border-color:#3E4FE0; }
-.btns { display:flex; gap:22px; margin-top:22px; align-items:center; }
+.btns { display:flex; gap:22px; margin-top:16px; align-items:flex-start; }
+.col { display:flex; flex-direction:column; align-items:center; gap:8px; width:72px; }
+.col .btn.small { margin:7px 0; }
+.lbl { font-size:12.5px; color:#6B6B78; white-space:nowrap; }
 .btn { border:none; border-radius:50%; width:64px; height:64px; font-size:26px; cursor:pointer;
   box-shadow:0 8px 20px rgba(22,22,29,.14); transition:transform .12s; }
 .btn:hover { transform:scale(1.08); }
 .btn.small { width:50px; height:50px; font-size:20px; }
-.hint { font-size:13px; color:#6B6B78; margin-top:12px; }
+.hint { font-size:13px; color:#6B6B78; margin-top:10px; }
+.img.noimg { height:64px; font-size:38px; }
 """
 
 JS = """
@@ -56,17 +60,14 @@ export default function(component) {
 
   const img = mk('div', 'img');
   if (data.image) { img.style.backgroundImage = 'url("' + encodeURI(data.image).replace(/"/g, '%22') + '")'; }
-  else { img.style.background = colors[0]; img.textContent = (data.title || '?').slice(0, 1); }
+  else { img.style.background = colors[0]; img.classList.add('noimg'); img.textContent = (data.title || '?').slice(0, 1); }
   const body = mk('div', 'body');
   if (data.brand) body.appendChild(mk('div', 'brand', data.brand));
   body.appendChild(mk('div', 'title', data.title || 'Product'));
   body.appendChild(mk('div', 'price', data.price));
   if (data.highlights && data.highlights.length) {
     const chips = mk('div', 'chips');
-    data.highlights.forEach((h, i) => { const c = mk('span', 'chip', h);
-      c.style.background = colors[(i + 1) % colors.length];
-      c.style.color = ['#3E4FE0', '#F26A3D'].includes(colors[(i + 1) % colors.length]) ? '#fff' : '#16161D';
-      chips.appendChild(c); });
+    data.highlights.forEach((h) => chips.appendChild(mk('span', 'chip', h)));
     body.appendChild(chips);
   }
   body.appendChild(mk('div', 'label', 'For'));
@@ -74,6 +75,10 @@ export default function(component) {
   if (data.must_haves && data.must_haves.length) {
     body.appendChild(mk('div', 'label', 'Must-haves'));
     data.must_haves.forEach(m => body.appendChild(mk('div', 'need', '• ' + m)));
+  }
+  if (data.doubt) {
+    body.appendChild(mk('div', 'label', 'Unsure about'));
+    body.appendChild(mk('div', 'need', data.doubt));
   }
   const yes = mk('div', 'stamp yes', 'BUY IT');
   const no = mk('div', 'stamp no', 'NOT NOW');
@@ -86,15 +91,18 @@ export default function(component) {
   const bMaybe = mk('button', 'btn small', '?'); bMaybe.style.background = '#CDB4F6';
   const bYes = mk('button', 'btn', '♥'); bYes.style.background = '#E3F36B';
   bNo.title = 'Not now'; bMaybe.title = 'Not sure'; bYes.title = 'Buy it';
-  btns.append(bNo, bMaybe, bYes);
-  wrap.append(stack, btns, mk('div', 'hint', 'Swipe right to buy it, left for not now'));
+  const col = (b, text) => { const c = mk('div', 'col'); c.append(b, mk('div', 'lbl', text)); return c; };
+  btns.append(col(bNo, 'not now ←'), col(bMaybe, 'not sure ↓'), col(bYes, 'buy it →'));
+  wrap.append(stack, btns);
   parentElement.appendChild(wrap);
+  // Fit the card to its content (short cards keep the buttons on the first screen of a phone).
+  requestAnimationFrame(() => { stack.style.height = Math.max(380, img.offsetHeight + body.scrollHeight + 4) + 'px'; });
 
   let done = false;
   const decide = (vote) => {
     if (done) return; done = true;
     const x = vote === 'support' ? 700 : vote === 'against' ? -700 : 0;
-    const y = vote === 'not_sure' ? -700 : 40;
+    const y = vote === 'not_sure' ? 700 : 40;
     const r = vote === 'support' ? 25 : vote === 'against' ? -25 : 0;
     (vote === 'support' ? yes : vote === 'against' ? no : maybe).style.opacity = 1;
     card.style.transition = 'transform .35s ease-in, opacity .35s';
@@ -110,12 +118,15 @@ export default function(component) {
   card.addEventListener('pointerdown', e => { if (done) return; dragging = true; startX = e.clientX;
     startY = e.clientY; card.setPointerCapture(e.pointerId); card.classList.add('drag'); card.style.transition = 'none'; });
   card.addEventListener('pointermove', e => { if (!dragging) return; dx = e.clientX - startX; dy = e.clientY - startY;
-    card.style.transform = `translate(${dx}px, ${dy * 0.3}px) rotate(${dx / 18}deg)`;
-    yes.style.opacity = Math.max(0, Math.min(1, dx / 110));
-    no.style.opacity = Math.max(0, Math.min(1, -dx / 110)); });
+    const down = dy > Math.abs(dx);  // mostly downward = not sure
+    card.style.transform = down ? `translate(${dx * 0.3}px, ${dy}px)` : `translate(${dx}px, ${dy * 0.3}px) rotate(${dx / 18}deg)`;
+    yes.style.opacity = down ? 0 : Math.max(0, Math.min(1, dx / 110));
+    no.style.opacity = down ? 0 : Math.max(0, Math.min(1, -dx / 110));
+    maybe.style.opacity = down ? Math.max(0, Math.min(1, dy / 110)) : 0; });
   const end = () => { if (!dragging) return; dragging = false; card.classList.remove('drag');
-    if (dx > 110) decide('support'); else if (dx < -110) decide('against');
-    else { card.style.transition = 'transform .25s'; card.style.transform = ''; yes.style.opacity = 0; no.style.opacity = 0; }
+    if (dy > 110 && dy > Math.abs(dx)) decide('not_sure');
+    else if (dx > 110) decide('support'); else if (dx < -110) decide('against');
+    else { card.style.transition = 'transform .25s'; card.style.transform = ''; yes.style.opacity = 0; no.style.opacity = 0; maybe.style.opacity = 0; }
     dx = 0; dy = 0; };
   card.addEventListener('pointerup', end);
   card.addEventListener('pointercancel', end);

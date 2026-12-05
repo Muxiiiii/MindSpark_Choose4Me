@@ -73,5 +73,12 @@ def explain(brief: Brief, result: DecisionResult) -> str:
         return raw["explanation"]
     # Template fallback (mock mode or model failure).
     n = {s: sum(1 for c in result.checks if c.status == s) for s in ("met", "not_met", "not_stated")}
-    return (f"Outcome: {result.outcome}. Must-haves met: {n['met']}, not met: {n['not_met']}, "
-            f"not stated on the page: {n['not_stated']}. {result.budget_note}").strip()
+    total = len(result.checks)
+    parts = []
+    if n["met"]:
+        parts.append(f"the page backs {n['met']}")
+    if n["not_met"]:
+        parts.append(f"{n['not_met']} {'is' if n['not_met'] == 1 else 'are'} not met")
+    if n["not_stated"]:
+        parts.append(f"the page doesn't mention {n['not_stated']}")
+    return f"Of your {total} must-have{'s' if total != 1 else ''}, " + ", ".join(parts) + "."

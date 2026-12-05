@@ -27,7 +27,8 @@ def test_gemini_routes_text_and_images(monkeypatch):
     assert request["contents"][0]["parts"][1]["inlineData"] == {"mimeType": "image/jpeg", "data": "AAAA"}
 
 
-def test_missing_gemini_key_has_actionable_error():
+def test_missing_gemini_key_has_actionable_error(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     llm.configure("gemini", "", "test-model")
     with pytest.raises(ValueError, match="Enter your API key"):
         llm.call_json("system", "user", "check")
@@ -36,3 +37,22 @@ def test_missing_gemini_key_has_actionable_error():
 def test_mock_does_not_need_key():
     llm.configure("mock", "", "unused")
     assert llm.call_json("system", "user", "check") is None
+
+
+def test_empty_key_in_app_falls_back_to_env_key(monkeypatch):
+    import requests
+    response = Mock(status_code=200)
+    response.json.return_value = {"candidates": [{"content": {"parts": [{"text": '{"ok":true}'}]}}]}
+    factory = Mock(return_value=response)
+    monkeypatch.setattr(requests, "post", factory)
+    monkeypatch.setattr(llm, "_log", lambda record: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "env-key")
+    llm.configure("gemini", "", "test-model")
+    assert llm.call_json("system", "user", "check") == {"ok": True}
+    assert factory.call_args.kwargs["headers"]["x-goog-api-key"] == "env-key"
+
+
+def test_empty_model_uses_default(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "env-model")
+    llm.configure("gemini", "", "")
+    assert llm.model_name() == "env-model"
