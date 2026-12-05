@@ -206,12 +206,12 @@ def poll_created_view(poll_id: str) -> None:
         st.session_state.pop("created_poll", None)
         st.rerun()
     brief, products, _ = loaded
-    how = "They swipe to vote." if len(products) == 1 else "They pick their favorite."
+    how = "They browse photos and tap to vote." if len(products) == 1 else "They pick their favorite."
     st.markdown('<div class="c4m-hero">Your poll is ready</div>'
                 f'<div class="c4m-sub">Send the link to friends. {how}</div>',
                 unsafe_allow_html=True)
     for product in products:
-        theme.product_strip(product)
+        theme.product_strip(product, brief)
     if len(products) == 1 and products[0].highlights:
         st.markdown(" ".join(f'<span class="c4m-pill" style="color:{INK}">{esc(h)}</span>'
                              for h in products[0].highlights), unsafe_allow_html=True)
@@ -238,8 +238,9 @@ def card_data(brief: Brief, product) -> dict:
     """What the swipe card shows for one product."""
     return {
         "title": product.title, "brand": product.brand, "image": product.image, "images": product.images or ([product.image] if product.image else []),
-        "price": theme.price_text(product.price, product.currency)
-                 + (f" · budget {theme.price_text(brief.budget, brief.currency)}" if brief.budget else ""),
+        "price": theme.price_text(product.price, product.currency),
+        "budget": theme.price_text(brief.budget, brief.currency) if brief.budget is not None else "",
+        "over_budget": theme.over_budget(product, brief),
         "highlights": product.highlights[:4], "use": brief.intended_use,
         "must_haves": [m.text for m in brief.must_haves][:4], "colors": CARD_COLORS,
         "doubt": brief.main_uncertainty,
@@ -275,7 +276,7 @@ def friend_view(poll_id: str) -> None:
     if vote is None:
         name = esc(brief.shopper_name)
         st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Should {name or "your friend"} buy this?</div>'
-                    f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! Swipe or tap to vote.</div>',
+                    f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! Swipe photos to browse. Tap a button to vote.</div>',
                     unsafe_allow_html=True)
         new_vote = swipe_card(card_data(brief, product), key=f"swipe_{poll_id}_{rnd}")
         if new_vote:
@@ -328,8 +329,8 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
     name = esc(brief.shopper_name)
     st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Which one should {name or "your friend"} buy?</div>'
                 f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! '
-                'Pick one, or swipe through them.</div>', unsafe_allow_html=True)
-    mode = st.segmented_control("Vote by", ["Pick one", "Swipe"], default="Pick one",
+                'Pick one, or rate each product.</div>', unsafe_allow_html=True)
+    mode = st.segmented_control("Vote by", ["Pick one", "Rate each"], default="Pick one",
                                 key=f"mode_{poll_id}_{rnd}", label_visibility="collapsed") or "Pick one"
     if st.session_state.get(f"lastmode_{poll_id}") != mode:  # switching modes starts the vote over
         for k in (pkey, ikey, vkey):
@@ -356,11 +357,10 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                     for i in range(start, start + size):
                         product = products[i]
                         with st.container(key=f"pickcard_{i}"):
-                            st.markdown(theme.mini_card(product, brief, i), unsafe_allow_html=True)
+                            swipe_card({**card_data(brief, product), "gallery_only": True}, key=f"gallery_{poll_id}_{rnd}_{i}")
                             if st.button(f"Pick {compare.short_name(product, i)}", key=f"pickbtn_{poll_id}_{rnd}_{i}"):
                                 st.session_state[pkey] = i
                                 st.rerun()
-                            theme.image_preview(product, key=f"pick_preview_{poll_id}_{rnd}_{i}")
                             if product.url:
                                 st.markdown(f'<div class="c4m-cardlink"><a href="{esc(product.url)}" target="_blank">'
                                             'Open the product page</a></div>', unsafe_allow_html=True)
@@ -445,7 +445,7 @@ def result_view(poll_id: str) -> None:
         result_multi_view(poll_id, brief, products, comments)
         return
     product = products[0]
-    theme.product_strip(product)
+    theme.product_strip(product, brief)
     theme.image_preview(product, key=f"result_preview_{poll_id}")
     st.caption(f"{len(comments)} friend response{'s' if len(comments) != 1 else ''}")
 
@@ -472,7 +472,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     keys = [f"{rkey}_{i}" for i in range(n)]
     for i, product in enumerate(products):
         with st.expander(f"Friend votes · {compare.short_name(product, i)}", expanded=True):
-            theme.product_strip(product)
+            theme.product_strip(product, brief)
             show_friend_votes(per[i])
     if not all(k in st.session_state for k in keys):
         if not st.button("Analyze", type="primary", use_container_width=True):
@@ -508,7 +508,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     tabs = st.tabs([f"{i + 1}. {compare.short_name(p, i, 24)}" for i, p in enumerate(products)])
     for i, tab in enumerate(tabs):
         with tab:
-            theme.product_strip(products[i])
+            theme.product_strip(products[i], brief)
             result_detail(brief, products[i], per[i], keys[i])
 
 
