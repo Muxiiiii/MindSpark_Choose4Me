@@ -156,7 +156,16 @@ def price_text(price, currency) -> str:
     return f"{sym}{price:,.2f}"
 
 
-def product_strip(product) -> None:
+def over_budget(product, brief) -> bool:
+    return (brief is not None and brief.budget is not None and product.price is not None
+            and (product.currency or brief.currency).upper() == brief.currency.upper()
+            and product.price > brief.budget)
+
+
+def product_strip(product, brief=None) -> None:
+    is_over = over_budget(product, brief)
+    price_color = "#C62828" if is_over else "#6B6B78"
+    price_label = price_text(product.price, product.currency) + (" · Over budget" if is_over else "")
     if product.image:
         thumb = f'<img src="{esc(product.image)}" alt="">'
     else:
@@ -165,7 +174,7 @@ def product_strip(product) -> None:
     st.markdown(
         f'<div class="c4m-product">{thumb}<div>{brand}'
         f'<div style="font-weight:700;font-size:1.1rem;color:{INK}">{esc(product.title)}</div>'
-        f'<div style="color:#6B6B78">{esc(price_text(product.price, product.currency))}</div></div></div>',
+        f'<div style="color:{price_color}">{esc(price_label)}</div></div></div>',
         unsafe_allow_html=True)
 
 
@@ -180,7 +189,7 @@ def mini_card(product, brief, i: int) -> str:
         price += f" · budget {price_text(brief.budget, brief.currency)}"
     pills = "".join(f'<span class="c4m-kw" title="{esc(h)}">{esc(h)}</span>' for h in product.highlights[:3])
     return (f'<div class="c4m-mini">{top}<div class="bd"><div class="t">{esc(product.title or f"Product {i + 1}")}</div>'
-            f'<div class="p">{esc(price)}</div>{pills}</div></div>')
+            f'<div class="p" style="color:{("#C62828" if over_budget(product, brief) else "#6B6B78")}">{esc(price)}</div>{pills}</div></div>')
 
 
 def image_preview(product, key: str) -> None:
