@@ -37,6 +37,7 @@ class Brief(BaseModel):
     must_haves: list[MustHave] = Field(default_factory=list)
     owned_items: str = ""
     main_uncertainty: str = ""
+    shopper_name: str = ""  # shown to friends: "Should <name> buy this?"
 
 
 class Product(BaseModel):
@@ -66,6 +67,7 @@ class Comment(BaseModel):
     author: str = "friend"
     vote: Vote = "not_sure"
     text: str = ""
+    product_index: int = 0  # which product of a multi-product poll this vote is for
 
 
 class CommentLink(BaseModel):

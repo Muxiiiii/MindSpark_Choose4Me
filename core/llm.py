@@ -1,9 +1,13 @@
 """The only file that talks to a model provider.
 
-Two modes, set by LLM_MODE in .env:
+Three modes, set by LLM_MODE in .env (or in the app's AI settings box):
+  - "gemini": calls the Google Gemini API (needs GEMINI_API_KEY; has a free tier)
   - "openai": calls the OpenAI API (needs OPENAI_API_KEY)
   - "mock":   no API calls; callers fall back to safe defaults. Lets anyone run
               the app and the tests without a key.
+
+A key typed in the app wins; if it is empty, the key from .env is used. On Streamlit
+Community Cloud, top-level Secrets are environment variables, so the same fallback works there.
 
 Every call is logged to data/logs/llm_calls.jsonl with token usage, so we can
 report cost per decision later.
@@ -29,21 +33,39 @@ def configure(provider: str, api_key: str, model: str) -> None:
     _settings.set((provider, api_key.strip(), model.strip()))
 
 
-def mode() -> str:
-    if _settings.get() is not None:
-        return _settings.get()[0]
+def env_mode() -> str:
+    """The mode from .env / Secrets, ignoring anything chosen in the app."""
     m = os.getenv("LLM_MODE", "").strip().lower()
     if m in {"openai", "gemini", "mock"}:
         return m
-    return "openai" if os.getenv("OPENAI_API_KEY") else "mock"
+    if os.getenv("OPENAI_API_KEY"):
+        return "openai"
+    return "gemini" if os.getenv("GEMINI_API_KEY") else "mock"
+
+
+def env_key(provider: str) -> str:
+    """The API key for this provider from .env / Secrets ("" if none)."""
+    name = {"gemini": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY"}.get(provider)
+    return os.getenv(name, "").strip() if name else ""
+
+
+def default_model(provider: str) -> str:
+    if provider == "gemini":
+        return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    return os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+
+
+def mode() -> str:
+    if _settings.get() is not None:
+        return _settings.get()[0]
+    return env_mode()
 
 
 def model_name() -> str:
-    if _settings.get() is not None:
-        return _settings.get()[2]
-    if mode() == "gemini":
-        return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-    return os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    settings = _settings.get()
+    if settings is not None and settings[2]:
+        return settings[2]
+    return default_model(mode())
 
 
 def _log(record: dict) -> None:
@@ -65,8 +87,7 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
     from openai import OpenAI
 
     settings = _settings.get()
-    key = settings[1] if settings is not None else os.getenv(
-        "GEMINI_API_KEY" if mode() == "gemini" else "OPENAI_API_KEY", "")
+    key = (settings[1] if settings is not None else "") or env_key(mode())
     if not key:
         raise ValueError("Enter your API key in AI settings before analyzing a product.")
     if mode() == "gemini":

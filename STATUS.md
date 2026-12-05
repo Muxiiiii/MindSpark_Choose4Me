@@ -12,6 +12,10 @@ _Draft — update before pushing on Dec 5._
 - Friends see a product card (name, price, verified highlights, photo) and vote by swiping.
 - Store pages that block scripts (e.g. Amazon) are detected. The quick path is screenshots: a vision model
   transcribes them, then the usual checks run. Pasting the page text still works.
+- "Which should I choose?" mode: 1-5 products per poll; friends Pick one (tap a card) or Swipe through
+  every card; the results page compares products side by side and names the best fit.
+- Log in / Sign up preview, AI settings (Gemini / OpenAI / mock) on the shopper's pages only, and a
+  free deploy guide (`docs/deploy.md`) so friends can vote from their phones.
 - Unit tests for quote checks, comment linking and the decision rules; they run without an API key.
 
 ## Next
@@ -27,9 +31,9 @@ _Draft — update before pushing on Dec 5._
 **Before Demo Day (Dec 12)**
 
 - Use the eval results to change at least one design decision, then measure again.
-- "Which should I choose?" mode (in the proposal MVP): the shopper adds 2-4 products; friends swipe
-  through one card per product, then leave one overall comment. Each product gets its own must-have
-  check; products that fail a must-have are ruled out by the rules, the rest are compared side by side.
+- Polish the UI across the create, friend and results pages (spacing, type, mobile).
+- Improve the See results page: clearer outcome, must-have checks, friends' votes and reasons, and
+  the multi-product comparison.
 - "Send to Choose4Me" browser button (bookmarklet/extension): one click on the product page sends
   the page the user is viewing to the app. Faster than screenshots on desktop.
 - Measure screenshot transcription errors (evidence is checked against the transcription).
