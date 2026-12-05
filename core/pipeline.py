@@ -1,13 +1,51 @@
-"""One function that runs the whole decision path. Used by the app, the CLI and eval."""
+"""Decision pipeline with optional, session-scoped stage caching."""
 from __future__ import annotations
 
+import hashlib
+import json
+from copy import deepcopy
+
+from . import llm
 from .check_musthaves import check_must_haves
 from .decide import decide
 from .feedback import link_comments, vote_counts
 from .schemas import Brief, Comment, DecisionResult, Product
 
 
-def run_decision(brief: Brief, product: Product, comments: list[Comment]) -> DecisionResult:
-    checks = check_must_haves(brief, product)
-    links = link_comments(brief, comments)
-    return decide(brief, product, checks, links, vote_counts(comments))
+def _key(stage: str, *values) -> str:
+    data = json.dumps([stage, llm.mode(), llm.model_name(), *values],
+                      sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def decision_cache_key(brief: Brief, products: list[Product], comments: list[Comment]) -> str:
+    return _key("result", brief.model_dump(), [p.model_dump() for p in products],
+                [c.model_dump() for c in comments])
+
+
+def _cached(cache, key, compute, valid=lambda value: True):
+    if cache is None:
+        return compute()
+    if key in cache:
+        return deepcopy(cache[key])
+    value = compute()
+    if valid(value):
+        cache[key] = deepcopy(value)
+        while len(cache) > 128:
+            del cache[next(iter(cache))]
+    return value
+
+
+def run_decision(brief: Brief, product: Product, comments: list[Comment],
+                 *, cache: dict | None = None) -> DecisionResult:
+    requirements = [m.model_dump() for m in brief.must_haves]
+    check_key = _key("checks", requirements, product.page_text)
+    checks = _cached(cache, check_key, lambda: check_must_haves(brief, product),
+                     lambda rows: all(c.note != "no model answer for this must-have" for c in rows))
+    links = _cached(cache, _key("links", requirements, [c.model_dump() for c in comments]),
+                    lambda: link_comments(brief, comments))
+    votes = vote_counts(comments)
+    return _cached(cache, _key("decision", brief.model_dump(), product.price,
+                               [c.model_dump() for c in checks],
+                               [l.model_dump() for l in links], votes),
+                   lambda: decide(brief, product, checks, links, votes))
