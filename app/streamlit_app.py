@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -37,11 +38,13 @@ import focused_questions  # noqa: E402
 import result_headline  # noqa: E402
 import theme  # noqa: E402
 import vote_only_note  # noqa: E402
-from swipe import swipe_card  # noqa: E402
+from swipe import swipe_card
+from clipboard_images import image_picker, saved_images  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
 
-from core import compare, extract, storage, vision  # noqa: E402
-from core.pipeline import run_decision  # noqa: E402
+from core import compare, extract, storage, vision
+from core.feedback import vote_counts  # noqa: E402
+from core.pipeline import run_decision, decision_cache_key  # noqa: E402
 from core.schemas import Brief, MustHave  # noqa: E402
 from core.summarize import summarize, too_thin  # noqa: E402
 
@@ -83,24 +86,24 @@ def shopper_view() -> None:
 
     st.markdown('<div class="c4m-hero" style="margin-bottom:1rem">Choose4Me</div>', unsafe_allow_html=True)
 
+    with st.container(key="card_product"):
+        theme.step(1, "The product", LIME)
+        n = product_count()
+        inputs = [product_inputs(i, n) for i in range(n)]
+
     with st.container(key="card_brief"):
-        theme.step(1, "What do you need?", PURPLE)
+        theme.step(2, "What matters to you? (optional)", PURPLE)
         use = st.text_input("What's it for?", placeholder="e.g. daily commute in a New York winter")
         c1, c2 = st.columns([2, 1])
         budget = c1.number_input("Budget", min_value=0.0, value=0.0, step=10.0, help="Leave at 0 for no budget.")
         currency = c2.selectbox("Currency", ["USD", "EUR", "GBP", "CAD", "CNY", "JPY"])
-        mh_text = st.text_area("Must-haves, one per line",
+        mh_text = st.text_area("Must-haves (optional), one per line or comma-separated",
                                placeholder="e.g.\nkeeps me warm below freezing\nhas a hood")
         with st.expander("More context (optional)"):
             owned = st.text_input("Similar things you already own",
                                   placeholder="e.g. a light wool coat that isn't warm enough")
             uncertainty = st.text_input("What are you most unsure about?",
                                         placeholder="e.g. is it worth the price?")
-
-    with st.container(key="card_product"):
-        theme.step(2, "The product", LIME)
-        n = product_count()
-        inputs = [product_inputs(i, n) for i in range(n)]
 
     clicked = st.button("Create poll", type="primary", use_container_width=True)
     pending = st.session_state.get("pending_poll")
@@ -118,10 +121,7 @@ def shopper_view() -> None:
         return
     st.session_state.pop("pending_poll", None)
 
-    must_haves = [MustHave(id=f"m{i + 1}", text=t.strip()) for i, t in enumerate(mh_text.splitlines()) if t.strip()]
-    if not use or not must_haves:
-        st.error("Please say what it's for and add at least one must-have.")
-        return
+    must_haves = [MustHave(id=f"m{i + 1}", text=t.strip()) for i, t in enumerate(re.split(r"[\n,，]+", mh_text)) if t.strip()]
     who = st.session_state.get("demo_user", "")
     brief = Brief(intended_use=use, budget=budget or None, currency=currency, must_haves=must_haves,
                   owned_items=owned, main_uncertainty=uncertainty,
@@ -132,7 +132,7 @@ def shopper_view() -> None:
         if product is None:
             return
         products.append(product)
-    thin = [i for i, product in enumerate(products) if too_thin(product)]
+    thin = []  # image-only products are valid even without page text
     if thin:
         st.session_state["pending_poll"] = (brief, products, thin)
         st.rerun()
@@ -163,75 +163,41 @@ def product_inputs(i: int, n: int) -> dict:
     """The input boxes for product i (of n). Product 1 looks exactly like the single-product form."""
     if n > 1:
         st.markdown(f"**Product {i + 1}**")
-    shots = st.file_uploader(
-        "Screenshots of this product",
-        type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key=f"shots_{i}",
-        help="Fastest way, works for any store including Amazon. On a Mac: Cmd+Shift+4 and drag over "
-             "the product. Include the title, price and the 'About this item' / details part.")
-    st.caption("1–3 screenshots of one product: title, price and details.")
-    url = st.text_input("Product link (optional)", key=f"url_{i}",
-                        placeholder="So friends can open the page — e.g. https://www.amazon.com/dp/…")
-    with st.expander("Other options: paste page text, product photo, fix name or price"):
-        pasted = st.text_area(
-            "Product page text", key=f"pasted_{i}",
-            placeholder="Everything on the product page, copied with Cmd+A, Cmd+C — e.g. title, price, "
-                        "'About this item', product details")
-        photo = st.file_uploader("Product photo for the card", type=["png", "jpg", "jpeg", "webp"], key=f"photo_{i}")
-        title = st.text_input("Product name", placeholder="Only if the name we found is wrong", key=f"title_{i}")
-        price = st.number_input("Price (0 = read from the page)", min_value=0.0, value=0.0, key=f"price_{i}")
+    st.markdown("**Product images or screenshots**")
+    image_picker(key=f"paste_{i}")
+    st.caption("Include product details if available.")
+    with st.expander("Add name or price (optional)"):
+        title = st.text_input("Product name", key=f"title_{i}")
+        price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}")
     if i < n - 1:
         st.divider()
-    return dict(shots=shots, url=url, pasted=pasted, photo=photo, title=title, price=price)
+    return dict(image_key=f"paste_{i}", title=title, price=price)
 
 
 def read_product(inp: dict, currency: str, label: str):
-    """Turn one product's inputs into a Product, or show an error and return None.
-
-    `label` ("product 2: " or "") goes in front of messages when there are several products.
-    """
-    shots, url, pasted = inp["shots"], inp["url"], inp["pasted"]
-    shot_urls = [vision.to_data_url(f.getvalue()) for f in (shots or [])]
-    fix = dict(title=inp["title"] or None, price=inp["price"] or None, currency=currency, url=url or None)
-    tag = label[:1].upper() + label[1:] if label else ""
+    images = saved_images(inp["image_key"])
+    if not images:
+        st.error(f"{label}Add at least one product image.")
+        return None
     try:
-        if shot_urls:
-            with st.spinner(f"Reading {label.rstrip(': ') + ' ' if label else 'your '}screenshots…"):
-                text = vision.transcribe(shot_urls)
-            if not text:
-                st.error(f"{tag}Couldn't read the screenshots. Choose Gemini or OpenAI in AI settings and enter "
-                         "a key for a model that supports images. You can paste the page text instead.")
-                return None
-            if pasted.strip():
-                text += "\n\n" + pasted.strip()
-            product = extract.from_text(text, source="screenshot", **fix)
-        elif pasted.strip():
-            product = extract.from_text(pasted, **fix)
-        elif url and extract.known_blocker(url):
-            st.info(f"{tag}**{extract.known_blocker(url)}** doesn't let apps read its pages. Add 1–3 "
-                    "**screenshots** of the product page above (Cmd+Shift+4 on a Mac). Keep the link so "
-                    "friends can open it.")
+        shot_urls = [vision.to_data_url(raw) for raw in images]
+        with st.spinner("Reading product images…"):
+            details = vision.inspect_images(shot_urls)
+        if details is None:
+            st.error("AI could not read the images. Please try again.")
             return None
-        elif url:
-            product = extract.from_url(url)
-        else:
-            st.error(f"{tag}Add screenshots of the product page or a product link.")
-            return None
-    except extract.BlockedPage:
-        st.info(f"{tag}This store doesn't let apps read its pages. Add 1–3 **screenshots** of the product page above.")
-        return None
+        product = extract.from_text(details["text"], source="screenshot",
+                                    title=inp["title"] or None, price=inp["price"] or None,
+                                    currency=currency)
+        if details["text"].strip():
+            product = summarize(product)
+        return product.model_copy(update={
+            "title": product.title or details["visual_title"] or "Product",
+            "image": shot_urls[0], "images": shot_urls,
+            "visual_description": details["visual_description"]})
     except Exception as e:
-        where = "your screenshots" if shot_urls else "the pasted text" if pasted.strip() else "that link"
-        st.error(f"{tag}Something went wrong reading {where}: {type(e).__name__}: {e}")
-        if not shot_urls and not pasted.strip():
-            st.caption("Try adding screenshots of the product page instead.")
+        st.error(f"Could not read product images: {type(e).__name__}. Please try again.")
         return None
-
-    with st.spinner("Pulling out the key facts…"):
-        product = summarize(product)
-    image = image_to_data_url(inp["photo"]) or (image_to_data_url(shots[0]) if shots else None)
-    if image:
-        product = product.model_copy(update={"image": image})
-    return product
 
 
 def poll_created_view(poll_id: str) -> None:
@@ -240,12 +206,12 @@ def poll_created_view(poll_id: str) -> None:
         st.session_state.pop("created_poll", None)
         st.rerun()
     brief, products, _ = loaded
-    how = "They swipe to vote." if len(products) == 1 else "They pick their favorite."
+    how = "They swipe or tap to vote." if len(products) == 1 else "They pick their favorite."
     st.markdown('<div class="c4m-hero">Your poll is ready</div>'
                 f'<div class="c4m-sub">Send the link to friends. {how}</div>',
                 unsafe_allow_html=True)
     for product in products:
-        theme.product_strip(product)
+        theme.product_strip(product, brief)
     if len(products) == 1 and products[0].highlights:
         st.markdown(" ".join(f'<span class="c4m-pill" style="color:{INK}">{esc(h)}</span>'
                              for h in products[0].highlights), unsafe_allow_html=True)
@@ -271,13 +237,38 @@ def poll_created_view(poll_id: str) -> None:
 def card_data(brief: Brief, product) -> dict:
     """What the swipe card shows for one product."""
     return {
-        "title": product.title, "brand": product.brand, "image": product.image,
-        "price": theme.price_text(product.price, product.currency)
-                 + (f" · budget {theme.price_text(brief.budget, brief.currency)}" if brief.budget else ""),
+        "title": product.title, "brand": product.brand, "image": product.image, "images": product.images or ([product.image] if product.image else []),
+        "price": theme.price_text(product.price, product.currency),
+        "budget": theme.price_text(brief.budget, brief.currency) if brief.budget is not None else "",
+        "over_budget": theme.over_budget(product, brief),
         "highlights": product.highlights[:4], "use": brief.intended_use,
         "must_haves": [m.text for m in brief.must_haves][:4], "colors": CARD_COLORS,
         "doubt": brief.main_uncertainty,
     }
+
+
+def rejection_reasons(brief: Brief, key: str) -> list[str]:
+    """Optional, explicit rejection reasons; never preselect a friend's opinion."""
+    options = [m.text for m in brief.must_haves]
+    if brief.budget is not None:
+        options.append("Over budget")
+    if not options:
+        return []
+    return st.pills("What doesn't meet the requirements? (optional)",
+                    list(dict.fromkeys(options)), selection_mode="multi", key=key) or []
+
+
+def rejection_comment(brief: Brief, reasons: list[str], text: str) -> str:
+    # Keep selected reasons in the existing comment pipeline, for old poll compatibility.
+    parts = []
+    for reason in reasons:
+        if reason == "Over budget":
+            parts.append("Over budget")
+        else:
+            parts.append(f"Does not meet must-have: {reason}")
+    if text.strip():
+        parts.append(text.strip())
+    return "; ".join(parts)
 
 
 def friend_view(poll_id: str) -> None:
@@ -308,8 +299,7 @@ def friend_view(poll_id: str) -> None:
     vote = st.session_state.get(vkey)
     if vote is None:
         name = esc(brief.shopper_name)
-        st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Should {name or "your friend"} buy this?</div>'
-                    f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! Swipe or tap to vote.</div>',
+        st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Should {name or "your friend"} buy this?</div>',
                     unsafe_allow_html=True)
         new_vote = swipe_card(card_data(brief, product), key=f"swipe_{poll_id}_{rnd}")
         if new_vote:
@@ -325,14 +315,17 @@ def friend_view(poll_id: str) -> None:
                 unsafe_allow_html=True)
     with st.form("why"):
         name = st.text_input("Your name")
-        st.markdown(f"**Why?** Most helpful if it's about what {esc(brief.shopper_name) or 'they'} "
-                    f"{'needs' if brief.shopper_name else 'need'}:")
-        st.markdown(" ".join(f'<span class="c4m-pill" style="color:{INK}">{esc(m.text)}</span>'
-                             for m in brief.must_haves), unsafe_allow_html=True)
-        text = st.text_area("Your reason", label_visibility="collapsed",
-                            placeholder="e.g. Looks great, but I'm not sure it's warm enough for January")
+        st.markdown("**Why? (optional)**")
+        reasons = []
+        if vote == "against":
+            reasons = rejection_reasons(brief, f"reject_{poll_id}_{rnd}")
+        else:
+            st.markdown(" ".join(f'<span class="c4m-pill" style="color:{INK}">{esc(m.text)}</span>'
+                                 for m in brief.must_haves), unsafe_allow_html=True)
+        text = st.text_area("Anything else? (optional)",
+                            placeholder="Share your thoughts…")
         if st.form_submit_button("Send", type="primary", use_container_width=True):
-            storage.add_comment(poll_id, name, vote, text)
+            storage.add_comment(poll_id, name, vote, rejection_comment(brief, reasons, text))
             st.session_state[skey] = vote
             st.rerun()
     if st.button("Change my vote"):
@@ -360,9 +353,7 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
         return
 
     name = esc(brief.shopper_name)
-    st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Which one should {name or "your friend"} buy?</div>'
-                f'<div class="c4m-sub" style="margin-bottom:.6rem">{name or "Your friend"} needs your take! '
-                'Pick one, or swipe through them.</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Which one should {name or "your friend"} buy?</div>', unsafe_allow_html=True)
     mode = st.segmented_control("Vote by", ["Pick one", "Swipe"], default="Pick one",
                                 key=f"mode_{poll_id}_{rnd}", label_visibility="collapsed") or "Pick one"
     if st.session_state.get(f"lastmode_{poll_id}") != mode:  # switching modes starts the vote over
@@ -390,7 +381,7 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                     for i in range(start, start + size):
                         product = products[i]
                         with st.container(key=f"pickcard_{i}"):
-                            st.markdown(theme.mini_card(product, brief, i), unsafe_allow_html=True)
+                            swipe_card({**card_data(brief, product), "gallery_only": True}, key=f"gallery_{poll_id}_{rnd}_{i}")
                             if st.button(f"Pick {compare.short_name(product, i)}", key=f"pickbtn_{poll_id}_{rnd}_{i}"):
                                 st.session_state[pkey] = i
                                 st.rerun()
@@ -409,10 +400,16 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                     unsafe_allow_html=True)
         with st.form(f"why_pick_{rnd}"):
             author = st.text_input("Your name", value=st.session_state.get(nkey, ""))
+            selected = {}
+            for i, product in enumerate(products):
+                if i != choice:
+                    st.markdown(f"**{compare.short_name(product, i)}**")
+                    selected[i] = rejection_reasons(brief, f"pick_reject_{poll_id}_{rnd}_{choice}_{i}")
             text = st.text_area("Why? (optional)", placeholder="e.g. Warmer, and it has a hood")
             if st.form_submit_button("Send", type="primary", use_container_width=True):
                 votes = [(i, "support" if i == choice else "against",
-                          text if choice in (i, -1) else "") for i in range(n)]
+                          rejection_comment(brief, selected.get(i, []), text if choice in (i, -1) else ""))
+                         for i in range(n)]
                 send(votes, author)
         if st.button("Change my pick"):
             st.session_state.pop(pkey)
@@ -438,9 +435,14 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                 unsafe_allow_html=True)
     with st.form(f"why_swipe_{rnd}"):
         author = st.text_input("Your name", value=st.session_state.get(nkey, ""))
+        selected = {}
+        for j, v, _ in votes:
+            if v == "against":
+                st.markdown(f"**{compare.short_name(products[j], j)}**")
+                selected[j] = rejection_reasons(brief, f"swipe_reject_{poll_id}_{rnd}_{j}")
         text = st.text_area("Why? (optional)", placeholder="e.g. The first one looks warmer, the others are over budget")
         if st.form_submit_button("Send", type="primary", use_container_width=True):
-            send([(j, v, text) for j, v, _ in votes], author)
+            send([(j, v, rejection_comment(brief, selected.get(j, []), text)) for j, v, _ in votes], author)
     if st.button("Start over"):
         votes.clear()
         st.rerun()
@@ -456,6 +458,16 @@ def votes_bar_html(counts: dict) -> str:
             f'? {counts.get("not_sure", 0)} not sure · ✕ {counts.get("against", 0)} not now</div></div>')
 
 
+def show_friend_votes(comments):
+    st.markdown("### What your friends think")
+    st.markdown(votes_bar_html(vote_counts(comments)), unsafe_allow_html=True)
+    for c in comments:
+        st.markdown(f'<div class="c4m-voterow"><b>{esc(c.author)}</b><span>{esc(VOTE_STYLE[c.vote][2])}</span></div>'
+                    f'<div class="c4m-comment">{esc(c.text)}</div>', unsafe_allow_html=True)
+    if not comments:
+        st.caption("No votes yet.")
+
+
 def result_view(poll_id: str) -> None:
     loaded = storage.load_products(poll_id)
     if not loaded:
@@ -468,17 +480,19 @@ def result_view(poll_id: str) -> None:
         result_multi_view(poll_id, brief, products, comments)
         return
     product = products[0]
-    theme.product_strip(product)
+    theme.product_strip(product, brief)
+    theme.image_preview(product, key=f"result_preview_{poll_id}")
     st.caption(f"{len(comments)} friend response{'s' if len(comments) != 1 else ''}")
 
-    rkey = f"result_{poll_id}_{len(comments)}"
+    show_friend_votes(comments)
+    rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     if rkey not in st.session_state:
         if not st.button("Analyze", type="primary", use_container_width=True):
             st.code(f"{base_url()}?poll={poll_id}", language=None)
             st.caption("Friend link above. Analyze once a few friends have voted.")
             return
         with st.spinner("Checking the page against your must-haves…"):
-            st.session_state[rkey] = run_decision(brief, product, comments)
+            st.session_state[rkey] = run_decision(brief, product, comments, cache=st.session_state.setdefault("decision_stages", {}))
         st.rerun()  # redraw without the Analyze button
     result_detail(brief, product, comments, rkey)
 
@@ -489,18 +503,20 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     per = [[c for c in comments if c.product_index == i] for i in range(n)]
     friends = len(per[0])
     st.caption(f"{n} products · {friends} friend response{'s' if friends != 1 else ''}")
-    rkey = f"result_{poll_id}_{len(comments)}"
+    rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     keys = [f"{rkey}_{i}" for i in range(n)]
-    if keys[0] not in st.session_state:
-        for product in products:
-            theme.product_strip(product)
+    for i, product in enumerate(products):
+        with st.expander(f"Friend votes · {compare.short_name(product, i)}", expanded=True):
+            theme.product_strip(product, brief)
+            show_friend_votes(per[i])
+    if not all(k in st.session_state for k in keys):
         if not st.button("Analyze", type="primary", use_container_width=True):
             st.code(f"{base_url()}?poll={poll_id}", language=None)
             st.caption("Friend link above. Analyze once a few friends have voted.")
             return
         with st.spinner("Checking each product against your must-haves…"):
             for i, product in enumerate(products):
-                st.session_state[keys[i]] = run_decision(brief, product, per[i])
+                st.session_state[keys[i]] = run_decision(brief, product, per[i], cache=st.session_state.setdefault("decision_stages", {}))
         st.rerun()
     results = [st.session_state[k] for k in keys]
 
@@ -527,7 +543,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     tabs = st.tabs([f"{i + 1}. {compare.short_name(p, i, 24)}" for i, p in enumerate(products)])
     for i, tab in enumerate(tabs):
         with tab:
-            theme.product_strip(products[i])
+            theme.product_strip(products[i], brief)
             result_detail(brief, products[i], per[i], keys[i])
 
 
@@ -544,12 +560,15 @@ def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
                 unsafe_allow_html=True)
     vote_only_note.show(comments)
 
-    st.markdown("### Your must-haves")
+    if brief.must_haves:
+        st.markdown("### Your must-haves")
     by_id = {c.id: c for c in comments}
     cards = []
     for m in brief.must_haves:
         check = next(c for c in result.checks if c.must_have_id == m.id)
         color, icon, clabel = theme.STATUS_STYLE[check.status]
+        if check.basis == "visual":
+            clabel = {"met": "Likely a match · AI visual assessment", "not_met": "Likely not a match · AI visual assessment", "not_stated": "Unclear from image"}[check.status]
         inner = (f'<div class="c4m-status" style="color:{color}"><span style="background:{color}">{icon}</span>'
                  f'{clabel}</div><h4>{esc(m.text)}</h4>')
         if check.evidence:

@@ -1,15 +1,12 @@
 # Choose4Me (Team MindSpark)
 
-Link to our Streamlit App: https://mindsparkchoose4me.streamlit.app/
+Team deployment: https://mindsparkchoose4me.streamlit.app/
 
-Choose4Me helps a shopper decide whether to buy a discretionary item. The shopper writes a short
-purchase brief with their **must-haves**, shares a poll with friends, and gets decision support that
-checks the product page against each must-have.
+Dec 5 development preview: https://choose4me.streamlit.app/ (fork deployment; team deployment may lag until merged).
 
-For each must-have, the system says **met**, **not met** or **not stated on the page**, and quotes the
-page text that supports it. Code checks that every quote really appears on the page. Friend comments
-are attached to the must-have they bear on, or marked as **taste**. Rules (not the model) then give the
-outcome: **buy**, **do not buy now**, or **check first**.
+Choose4Me helps shoppers decide whether to buy discretionary items. Upload product screenshots, optionally describe purchase requirements and budget, share a poll with friends, and review their feedback before requesting AI-assisted decision support.
+
+For each must-have, the system returns **met**, **not met**, or **not stated**. Factual claims are checked against screenshot-transcribed text; subjective style and visible occasion fit may use explicitly labeled visual assessments. Friend comments are linked to requirements or taste. Rules determine the outcome: **buy**, **do not buy now**, or **check first**.
 
 Course: AI Engineering Apps, IEOR E4577 section 005, Columbia University, Fall 2026.
 Proposal: [`docs/proposal.md`](docs/proposal.md) (earlier versions in [`docs/archive/`](docs/archive/))
@@ -30,14 +27,7 @@ cp .env.example .env               # then add your Gemini or OpenAI key (see bel
 ### API key (Gemini or OpenAI)
 
 Every model call goes through one file, `core/llm.py`. You can use **Gemini** (Google; has a free tier)
-or **OpenAI**. There are two ways to give the app a key:
-
-**A. In the page (quickest).** Run the app, open **AI settings · API key & model** at the top of the
-create page, pick a provider, paste your key and pick a model. The key stays in your browser session
-only. Friends never see this box.
-
-**B. In `.env` (so you never have to type it).** Open `.env` (it is hidden in Finder; open it with
-`open -e .env` on a Mac) and fill in one of these:
+or **OpenAI**. Configure the server once using Streamlit Cloud Secrets or a local `.env` file. Users do not enter keys or select models. For local development, fill in one of these:
 
 ```
 # Gemini (free tier): get a key at https://aistudio.google.com/apikey
@@ -51,14 +41,14 @@ OPENAI_API_KEY=sk-...your key...
 OPENAI_MODEL=gpt-4o-mini
 ```
 
-If the key box in the page is left empty, the app uses the key from `.env`. Screenshot input needs a
+Screenshot input needs a
 model that accepts images (Gemini Flash models and gpt-4o-mini do). Check it works:
 `python scripts/run_scenario.py` should print the mode on the first line.
 
 `.env` is in `.gitignore`, so the key is never committed. Each call's token usage is logged to
 `data/logs/llm_calls.jsonl`. Use the same provider and model for a whole eval run, so results compare.
 
-**No key?** Set `LLM_MODE=mock` (or pick **mock** in AI settings). The app and tests run without any
+**No key?** Set `LLM_MODE=mock` . The app and tests run without any
 API call, but nothing can be verified: every must-have comes back as "not stated", and screenshot input
 is not available.
 
@@ -69,11 +59,11 @@ even if Anaconda is installed)
 python -m streamlit run app/streamlit_app.py
 ```
 
-Open http://localhost:8501, log in (or continue as a guest), fill in the brief, add 1 to 5 products,
-and click **Create poll**. You get two full links: one for friends and one for your results. With one
-product, friends swipe its card (right = buy it, left = not now, down = not sure) and say why. With
-2-5 products, friends either tap the one they would buy (**Pick one**) or swipe through every card
-(**Swipe**), then leave their name and one reason.
+Open http://localhost:8501, log in (or continue as a guest), add 1–5 products using screenshots, optionally fill in the purchase brief, and click **Create poll**. Share the friend link and keep the results link.
+
+Friends can swipe the entire card right (Buy it) or left (Not now), or tap any of the three voting buttons (including Not sure). Tap the left/right half of a multi-image photo area to navigate; use View full images to enlarge screenshots. Vertical scrolling is separate from voting. For 2–5 products, friends can Pick one or Swipe through each product. Negative votes offer optional multi-select reasons from the shopper's must-haves plus Over budget when a budget is provided. Free-text feedback remains optional.
+
+Open the results link to view votes and comments before clicking **Analyze** for AI decision support.
 
 The app does not reload `core/` on every rerun (that broke when several people used it at once). If
 you edit code in `core/` or `app/`, restart the app, or set `C4M_DEV_RELOAD=1` in `.env` while developing.
@@ -81,10 +71,7 @@ you edit code in `core/` or `app/`, restart the app, or set `C4M_DEV_RELOAD=1` i
 **Share with friends on their phones:** deploy the app for free on Streamlit Community Cloud. Steps in
 [`docs/deploy.md`](docs/deploy.md).
 
-The fastest way to add a product is **1–3 screenshots of the product page** (title, price, details).
-This works for any store, including Amazon, which does not let apps read its pages. The model first
-transcribes the screenshots word for word; every later step works on that text. Stores that allow it can
-also be read from the link alone, and you can paste the page text instead (Cmd+A, Cmd+C).
+The shopper UI accepts **1–3 screenshots per product**, through file selection, drag-and-drop, or clipboard paste. Images are compressed in the browser and previewed before submission. The vision model extracts text and describes visible features. Link extraction and pasted-text utilities remain in the repository for legacy scenarios but are not current shopper input options.
 
 **Run one saved scenario without the UI**
 
@@ -101,26 +88,22 @@ LLM_MODE=mock pytest -q
 
 ## What works today
 
-- Purchase brief form (use, budget, must-haves, owned items, main uncertainty)
-- Product input from a link (Open Graph + schema.org metadata + visible text) or from pasted page text;
-  bot-check pages are detected; every product is saved to `data/pages/`
-- Screenshot input: a vision model transcribes the page text (`core/vision.py`). Evidence quotes are
-  then checked against the transcription, which is weaker than checking the real page; results are
-  labelled "in your screenshot"
-- Product card for friends: the model pulls out name, price and 3-5 highlights; code keeps a highlight
-  only if its quote is on the page, and a price only if that number is on the page
+- Image-first product input: unified upload, drag-and-drop, and clipboard paste; up to three images per product, removable previews, browser-side compression and localized reruns.
+- Optional purchase brief (use, budget, must-haves, owned items, main uncertainty).
+- Screenshot transcription and visual observations (`core/vision.py`); factual quotes are checked against the transcription, not independently against the retailer site.
+- Product cards with image progress indicators, tap navigation, zoom, visible requirements, colored tags, and red price when over budget.
 - Log in / Sign up screen, or guest mode. A preview: any password works and no account is stored; the
   name (or the part of the email before @) is what friends see
 - 1-5 products per poll, set with the − / + control next to "Number of products"
-- Friend voting: swipe card (right = buy it, left = not now, down = not sure), then a reason. With
-  several products: **Pick one** (tap a card) or **Swipe** (one card per product, one reason at the end)
+- Friend voting: whole-card left/right swipes, three round vote buttons, optional negative-reason selections and comments; Pick one or Swipe for multiple products.
+- Votes and comments are visible before Analyze; repeated analysis stages are cached to reduce API calls.
 - Results page: a one-line headline that contrasts friends' votes with the must-have check; with
   several products, a side-by-side comparison, the best fit and a tab per product (`core/compare.py`)
-- AI settings box (provider, model, key) on the shopper's pages only; empty key falls back to `.env`
-- Must-have check with the model (Gemini or OpenAI); quotes that are not on the page are downgraded to "not stated"
+- Server-managed AI credentials and model configuration
+- Must-have checks distinguish text-backed factual evidence from labeled visual judgments; unsupported factual quotes are downgraded to not stated.
 - Comment linking: each comment goes to a must-have or "taste"; excerpts are checked against the comment
 - Rule-based outcome, focused questions for unknown must-haves, short model-written explanation
-- API calls logged with token usage in `data/logs/llm_calls.jsonl`
+- API calls logged with token usage (including thinking tokens when reported) in `data/logs/llm_calls.jsonl`.
 - Focused questions (`core/clarify.py`): if an unknown must-have depends on the shopper (e.g. "fits my
   laptop"), the results page asks one question with an answer box and checks that must-have again
 - Friends who vote without a reason are counted in the vote bar, never used as must-have evidence, and
@@ -128,11 +111,14 @@ LLM_MODE=mock pytest -q
 
 ## Planned next (after the Dec 5 checkpoint)
 
+- **Refine result explanations**, especially concise, natural visual-style assessments without redundant text-evidence disclaimers.
 - **Polish the UI** across the create, friend and results pages (spacing, type, mobile).
 - **Improve the See results page**: clearer layout of the outcome, must-have checks, friends' votes
   and reasons, and the multi-product comparison.
 - **"Send to Choose4Me" browser button.** A bookmarklet or browser extension: one click on the product
   page the shopper is viewing sends it to the app, so there is no need to take screenshots on desktop.
+
+Manual functional checks of the Dec 5 preview were reported successful by the developer (image input, optional brief, mobile gestures, photo navigation, rejection reasons, vote display, visual assessment, and multi-product modes). Automated test-suite and formal evaluation results are not claimed here.
 
 See [`STATUS.md`](STATUS.md) for the full list of what is next.
 
@@ -142,20 +128,21 @@ See [`STATUS.md`](STATUS.md) for the full list of what is next.
 app/focused_questions.py results page: question + answer box
 app/result_headline.py   results page: one-line headline (votes vs. must-haves)
 app/streamlit_app.py     UI: brief + product, friend poll, results
+app/clipboard_images.py  unified screenshot input and browser compression
 app/swipe.py             swipe-card component (HTML/CSS/JS via st.components.v2)
 app/theme.py             colors and styles
 app/vote_only_note.py    results page: "X friends only voted" line
 core/clarify.py          focused questions for unknown must-haves; re-check after an answer
 core/summarize.py        product page -> name, price, verified highlights
-core/vision.py           screenshots -> page text (vision model transcription)
+core/vision.py           screenshots -> transcription and visual observations
 core/schemas.py          data shapes shared by all modules
-core/extract.py          link or pasted text -> Product (+ snapshot)
+core/extract.py          legacy link or pasted-text utilities
 core/check_musthaves.py  must-have check + quote verification
 core/feedback.py         comment -> must-have or taste
 core/decide.py           outcome rules + explanation
-core/pipeline.py         runs the whole decision path
+core/pipeline.py         decision pipeline and stage cache
 core/llm.py              the only file that calls the model API (Gemini, OpenAI or mock)
-app/ai_settings.py       AI settings box: provider, model and key in the page
+app/ai_settings.py       Server-managed AI configuration
 core/prompts.py          all prompts (versioned)
 core/evidence.py         deterministic quote checks
 core/storage.py          file-based poll storage (one or several products per poll)

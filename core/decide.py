@@ -45,7 +45,9 @@ def decide(brief: Brief, product: Product, checks: list[MustHaveCheck],
                 questions.append(f"A friend raised a concern about \"{mh[link.must_have_id]}\" "
                                  f"(\"{link.excerpt}\") even though the page says it is met.")
 
-    if any(c.status == "not_met" for c in checks) or over_budget:
+    if not checks and brief.budget is None:
+        outcome = "check_first"
+    elif any(c.status == "not_met" for c in checks) or over_budget:
         outcome = "do_not_buy_now"
     elif any(c.status == "not_stated" for c in checks) or price_unknown:
         outcome = "check_first"
@@ -68,7 +70,7 @@ def explain(brief: Brief, result: DecisionResult) -> str:
         "votes": result.vote_counts,
         "budget_note": result.budget_note,
     }
-    raw = llm.call_json(prompts.EXPLAIN_SYSTEM, json.dumps(facts, ensure_ascii=False), task="explain")
+    raw = llm.call_json(prompts.EXPLAIN_SYSTEM + " Distinguish visual assessments from verified facts. With no criteria, do not claim the product meets the shopper’s needs.", json.dumps(facts, ensure_ascii=False), task="explain")
     if raw and isinstance(raw.get("explanation"), str):
         return raw["explanation"]
     # Template fallback (mock mode or model failure).

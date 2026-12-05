@@ -32,8 +32,7 @@ Once deployed, the friend link works on any phone, not only on your laptop.
    (For OpenAI instead: `LLM_MODE = "openai"`, `OPENAI_API_KEY = "sk-..."`, `OPENAI_MODEL = "gpt-4o-mini"`.)
    Top-level secrets become environment variables, so the app reads them like `.env`.
 5. Click **Deploy**. The first build takes a few minutes.
-6. Test: create a poll, open the friend link on your phone (mobile data, not Wi-Fi), vote, then open the
-   results link and click **Analyze**.
+6. Test: upload or paste product screenshots, create a poll with optional requirements, open the friend link on a phone, test image taps and swipe/buttons, select rejection reasons, then open the results link. Check votes and comments before clicking **Analyze**. Test both single- and multi-product polls.
 
 ## Things to know
 
@@ -42,5 +41,5 @@ Once deployed, the friend link works on any phone, not only on your laptop.
   the morning of Demo Day and open the app once right before presenting, so it is awake.
 - Changing secrets: app menu (⋮) → **Settings** → **Secrets**. Pushing new code to the branch redeploys
   the app automatically.
-- The AI settings box in the app still works: a key typed there overrides the one in Secrets for that
-  browser session only.
+- The Dec 5 fork preview is https://choose4me.streamlit.app/ (branch `optimization/api-cost`); merging into upstream main does not switch that deployment's branch.
+- All users share the server's configured API key and model. Token usage is logged and repeated analysis stages are cached. Monitor Gemini quotas and billing; the app does not yet enforce a per-user rate limit.

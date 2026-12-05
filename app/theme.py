@@ -94,10 +94,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; color: {INK}; }}
 [class*="st-key-pickcard_"] {{ position:relative; width:100% !important; gap:0; }}
 [class*="st-key-pickcard_"]:hover .c4m-mini {{ border-color:{INK}; box-shadow:0 10px 28px rgba(22,22,29,.12);
   transform:translateY(-2px); }}
-[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] {{ position:absolute; inset:0; z-index:2; margin:0;
-  width:100% !important; height:100% !important; }}
-[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] .stButton,
-[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] button {{ width:100% !important; height:100%; opacity:0; cursor:pointer; }}
+[class*="st-key-pickcard_"] [class*="st-key-pickbtn_"] {{ width:100% !important; }}
 [class*="st-key-pickcard_"] [data-testid="stMarkdownContainer"] {{ margin-bottom:0 !important; }}
 .c4m-cardlink {{ position:relative; z-index:3; font-size:.8rem; padding:6px 4px 0; }}
 .c4m-cardlink a {{ color:#6B6B78; }}
@@ -159,7 +156,16 @@ def price_text(price, currency) -> str:
     return f"{sym}{price:,.2f}"
 
 
-def product_strip(product) -> None:
+def over_budget(product, brief) -> bool:
+    return (brief is not None and brief.budget is not None and product.price is not None
+            and (product.currency or brief.currency).upper() == brief.currency.upper()
+            and product.price > brief.budget)
+
+
+def product_strip(product, brief=None) -> None:
+    is_over = over_budget(product, brief)
+    price_color = "#C62828" if is_over else "#6B6B78"
+    price_label = price_text(product.price, product.currency)
     if product.image:
         thumb = f'<img src="{esc(product.image)}" alt="">'
     else:
@@ -168,7 +174,7 @@ def product_strip(product) -> None:
     st.markdown(
         f'<div class="c4m-product">{thumb}<div>{brand}'
         f'<div style="font-weight:700;font-size:1.1rem;color:{INK}">{esc(product.title)}</div>'
-        f'<div style="color:#6B6B78">{esc(price_text(product.price, product.currency))}</div></div></div>',
+        f'<div style="color:{price_color}">{esc(price_label)}</div></div></div>',
         unsafe_allow_html=True)
 
 
@@ -183,4 +189,16 @@ def mini_card(product, brief, i: int) -> str:
         price += f" · budget {price_text(brief.budget, brief.currency)}"
     pills = "".join(f'<span class="c4m-kw" title="{esc(h)}">{esc(h)}</span>' for h in product.highlights[:3])
     return (f'<div class="c4m-mini">{top}<div class="bd"><div class="t">{esc(product.title or f"Product {i + 1}")}</div>'
-            f'<div class="p">{esc(price)}</div>{pills}</div></div>')
+            f'<div class="p" style="color:{("#C62828" if over_budget(product, brief) else "#6B6B78")}">{esc(price)}</div>{pills}</div></div>')
+
+
+def image_preview(product, key: str) -> None:
+    images = product.images or ([product.image] if product.image else [])
+    if images:
+        with st.popover("View full images", use_container_width=True):
+            import base64
+            for image in images:
+                if image.startswith("data:image/"):
+                    st.image(base64.b64decode(image.split(",", 1)[1]), use_container_width=True)
+                else:
+                    st.image(image, use_container_width=True)
