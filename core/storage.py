@@ -1,11 +1,14 @@
-"""Tiny file-based store for polls: data/polls/<poll_id>.json.
+"""Transactional local poll storage with separate voting and private result tokens.
 
-Good enough for a local demo. Swap for SQLite/Supabase later if we deploy.
+SQLite serializes concurrent writers. Storage is local to one deployment and
+may be reset by Streamlit Cloud. Older insecure JSON links are not accepted.
 """
 from __future__ import annotations
 
 import json
-import uuid
+import secrets
+import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 from .schemas import Brief, Comment, Product
@@ -13,24 +16,53 @@ from .schemas import Brief, Comment, Product
 POLLS_DIR = Path(__file__).resolve().parent.parent / "data" / "polls"
 
 
-def _path(poll_id: str) -> Path:
-    return POLLS_DIR / f"{poll_id}.json"
+@contextmanager
+def _db():
+    POLLS_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(POLLS_DIR / "polls.sqlite3", timeout=30)
+    try:
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("""CREATE TABLE IF NOT EXISTS polls (
+            poll_id TEXT PRIMARY KEY, result_id TEXT NOT NULL UNIQUE,
+            brief TEXT NOT NULL, products TEXT NOT NULL)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS comments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            poll_id TEXT NOT NULL REFERENCES polls(poll_id),
+            payload TEXT NOT NULL)""")
+        conn.commit()
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def create_poll(brief: Brief, product: Product | list[Product]) -> str:
-    """Save a poll. Pass one product, or a list of 2-3 for a "which should I choose?" poll."""
     products = product if isinstance(product, list) else [product]
-    POLLS_DIR.mkdir(parents=True, exist_ok=True)
-    poll_id = uuid.uuid4().hex[:8]
-    _path(poll_id).write_text(json.dumps({
-        "brief": brief.model_dump(), "product": products[0].model_dump(),
-        "products": [p.model_dump() for p in products], "comments": [],
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not products:
+        raise ValueError("A poll requires a product.")
+    poll_id, result_id = secrets.token_urlsafe(24), secrets.token_urlsafe(32)
+    with _db() as conn:
+        conn.execute("INSERT INTO polls VALUES (?, ?, ?, ?)",
+                     (poll_id, result_id, brief.model_dump_json(),
+                      json.dumps([p.model_dump() for p in products], ensure_ascii=False)))
     return poll_id
 
 
+def result_token_for_created_poll(poll_id: str) -> str | None:
+    """Internal creator-session helper; never expose through the voting route."""
+    with _db() as conn:
+        row = conn.execute("SELECT result_id FROM polls WHERE poll_id=?", (poll_id,)).fetchone()
+    return row[0] if row else None
+
+
+def poll_for_result(result_id: str) -> str | None:
+    with _db() as conn:
+        row = conn.execute("SELECT poll_id FROM polls WHERE result_id=?", (result_id,)).fetchone()
+    return row[0] if row else None
+
+
 def load_poll(poll_id: str) -> tuple[Brief, Product, list[Comment]] | None:
-    """Brief, the first product and all comments (single-product view)."""
     loaded = load_products(poll_id)
     if not loaded:
         return None
@@ -38,14 +70,16 @@ def load_poll(poll_id: str) -> tuple[Brief, Product, list[Comment]] | None:
     return brief, products[0], comments
 
 
-def load_products(poll_id: str) -> tuple[Brief, list[Product], list[Comment]] | None:
-    """Brief, every product (1-3) and all comments. Polls saved before multi-product have one."""
-    p = _path(poll_id)
-    if not p.exists():
-        return None
-    data = json.loads(p.read_text(encoding="utf-8"))
-    products = [Product(**x) for x in data.get("products") or [data["product"]]]
-    return Brief(**data["brief"]), products, [Comment(**c) for c in data["comments"]]
+def load_products(poll_id: str, *, include_comments: bool = True) -> tuple[Brief, list[Product], list[Comment]] | None:
+    with _db() as conn:
+        row = conn.execute("SELECT brief, products FROM polls WHERE poll_id=?", (poll_id,)).fetchone()
+        if row is None:
+            return None
+        comments = conn.execute("SELECT id, payload FROM comments WHERE poll_id=? ORDER BY id",
+                                (poll_id,)).fetchall() if include_comments else []
+    return (Brief.model_validate_json(row[0]),
+            [Product(**x) for x in json.loads(row[1])],
+            [Comment(**{**json.loads(payload), "id": f"c{cid}"}) for cid, payload in comments])
 
 
 def add_comment(poll_id: str, author: str, vote: str, text: str, product_index: int = 0) -> None:
@@ -53,11 +87,16 @@ def add_comment(poll_id: str, author: str, vote: str, text: str, product_index: 
 
 
 def add_comments(poll_id: str, author: str, votes: list[tuple[int, str, str]]) -> None:
-    """Save one friend's votes in one write: a list of (product_index, vote, reason)."""
-    p = _path(poll_id)
-    data = json.loads(p.read_text(encoding="utf-8"))
-    for product_index, vote, text in votes:
-        cid = f"c{len(data['comments']) + 1}"
-        data["comments"].append(Comment(id=cid, author=author or "friend", vote=vote, text=text,
-                                        product_index=product_index).model_dump())
-    p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    with _db() as conn:
+        row = conn.execute("SELECT products FROM polls WHERE poll_id=?", (poll_id,)).fetchone()
+        if row is None:
+            raise ValueError("Poll not found.")
+        count = len(json.loads(row[0]))
+        records = []
+        for product_index, vote, text in votes:
+            if not 0 <= product_index < count:
+                raise ValueError("Invalid product.")
+            payload = Comment(id="", author=author or "friend", vote=vote, text=text,
+                              product_index=product_index).model_dump_json()
+            records.append((poll_id, payload))
+        conn.executemany("INSERT INTO comments(poll_id, payload) VALUES (?, ?)", records)
