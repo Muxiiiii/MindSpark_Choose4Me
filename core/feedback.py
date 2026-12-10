@@ -17,7 +17,10 @@ from .schemas import Brief, Comment, CommentLink
 
 def vote_counts(comments: list[Comment]) -> dict[str, int]:
     counts = Counter(c.vote for c in comments)
-    return {v: counts.get(v, 0) for v in ("support", "against", "not_sure")}
+    result = {v: counts.get(v, 0) for v in ("support", "against", "not_sure")}
+    if counts.get("preference"):
+        result["preference"] = counts["preference"]
+    return result
 
 
 def link_comments(brief: Brief, comments: list[Comment]) -> list[CommentLink]:
@@ -26,14 +29,15 @@ def link_comments(brief: Brief, comments: list[Comment]) -> list[CommentLink]:
     valid_ids = {m.id for m in brief.must_haves}
     by_id = {c.id: c for c in comments}
 
+    free_text = [c for c in comments if c.text.strip()]
     raw = llm.call_json(
         prompts.COMMENT_LINK_SYSTEM,
         prompts.COMMENT_LINK_USER.format(
             must_haves="\n".join(f"- {m.id}: {m.text}" for m in brief.must_haves),
-            comments="\n".join(f"- {c.id} (vote: {c.vote}): {c.text}" for c in comments),
+            comments="\n".join(f"- {c.id} (vote: {c.vote}): {c.text}" for c in free_text),
         ),
         task="link_comments",
-    )
+    ) if free_text else None
     proposed = {}
     if raw and isinstance(raw.get("links"), list):
         for item in raw["links"]:
@@ -45,6 +49,11 @@ def link_comments(brief: Brief, comments: list[Comment]) -> list[CommentLink]:
 
     links = []
     for c in comments:
+        for mid in dict.fromkeys(c.requirement_ids):
+            if mid in valid_ids:
+                links.append(CommentLink(comment_id=c.id, must_have_id=mid, stance="concern", excerpt=next(m.text for m in brief.must_haves if m.id == mid)))
+        if not c.text.strip() and c.requirement_ids:
+            continue
         link = proposed.get(c.id)
         if link is None:
             links.append(CommentLink(comment_id=c.id))  # default: taste
