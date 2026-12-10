@@ -152,13 +152,15 @@ def step(n: int, title: str, color: str) -> None:
 def price_text(price, currency) -> str:
     if price is None:
         return "Price unknown"
-    sym = "$" if (currency or "USD").upper() == "USD" else f"{currency} "
+    if not currency:
+        return f"{price:,.2f} (currency unknown)"
+    sym = "$" if currency.upper() == "USD" else f"{currency} "
     return f"{sym}{price:,.2f}"
 
 
 def over_budget(product, brief) -> bool:
     return (brief is not None and brief.budget is not None and product.price is not None
-            and (product.currency or brief.currency).upper() == brief.currency.upper()
+            and product.currency is not None and product.currency.upper() == brief.currency.upper()
             and product.price > brief.budget)
 
 
