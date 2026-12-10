@@ -191,7 +191,10 @@ def read_product(inp: dict, currency: str, label: str):
                                     title=inp["title"] or None, price=inp["price"] or None,
                                     currency=inp["price_currency"] if inp["price"] and inp["price_currency"] != "Unknown" else None)
         if details["text"].strip():
-            product = summarize(product)
+            try:
+                product = summarize(product)
+            except RuntimeError:
+                st.warning("Product summary is temporarily unavailable. Your images and extracted text are still saved. You can enter missing price details manually before creating another poll.")
         return product.model_copy(update={
             "title": product.title or details["visual_title"] or "Product",
             "image": shot_urls[0], "images": shot_urls,
