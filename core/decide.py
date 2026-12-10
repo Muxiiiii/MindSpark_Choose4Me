@@ -24,12 +24,17 @@ def decide(brief: Brief, product: Product, checks: list[MustHaveCheck],
     questions: list[str] = []
     budget_note = ""
 
-    over_budget = (brief.budget is not None and product.price is not None
+    currency_mismatch = (brief.budget is not None and product.price is not None
+                         and (not product.currency or product.currency.upper() != brief.currency.upper()))
+    over_budget = (not currency_mismatch and brief.budget is not None and product.price is not None
                    and product.price > brief.budget)
     price_unknown = brief.budget is not None and product.price is None
 
     if over_budget:
         budget_note = f"Price {product.price} is over your budget of {brief.budget} {brief.currency}."
+    elif currency_mismatch:
+        budget_note = "Product price and budget currencies differ or are unknown. Confirm the converted price before buying."
+        questions.append("What is the final price in your budget currency?")
     elif price_unknown:
         budget_note = "Price could not be confirmed from the page."
         questions.append("What is the final price for the size/color you want?")
@@ -49,7 +54,7 @@ def decide(brief: Brief, product: Product, checks: list[MustHaveCheck],
         outcome = "check_first"
     elif any(c.status == "not_met" for c in checks) or over_budget:
         outcome = "do_not_buy_now"
-    elif any(c.status == "not_stated" for c in checks) or price_unknown:
+    elif any(c.status == "not_stated" for c in checks) or price_unknown or currency_mismatch:
         outcome = "check_first"
     else:
         outcome = "buy"
