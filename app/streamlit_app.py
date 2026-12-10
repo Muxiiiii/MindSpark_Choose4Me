@@ -260,26 +260,30 @@ def card_data(brief: Brief, product) -> dict:
 
 def rejection_reasons(brief: Brief, key: str) -> list[str]:
     """Optional, explicit rejection reasons; never preselect a friend's opinion."""
-    options = [m.text for m in brief.must_haves]
+    options = [m.id for m in brief.must_haves]
+    labels = {m.id: m.text for m in brief.must_haves}
     if brief.budget is not None:
-        options.append("Over budget")
+        options.append("__over_budget__")
+        labels["__over_budget__"] = "Over budget"
     if not options:
         return []
     return st.pills("What doesn't meet the requirements? (optional)",
-                    list(dict.fromkeys(options)), selection_mode="multi", key=key) or []
+                    list(dict.fromkeys(options)), format_func=lambda x: labels[x], selection_mode="multi", key=key) or []
 
 
-def rejection_comment(brief: Brief, reasons: list[str], text: str) -> str:
-    # Keep selected reasons in the existing comment pipeline, for old poll compatibility.
-    parts = []
-    for reason in reasons:
-        if reason == "Over budget":
-            parts.append("Over budget")
-        else:
-            parts.append(f"Does not meet must-have: {reason}")
-    if text.strip():
-        parts.append(text.strip())
-    return "; ".join(parts)
+def vote_entry(index, vote, reasons, text):
+    return (index, vote, text.strip(), [x for x in reasons if x != "__over_budget__"], "__over_budget__" in reasons)
+
+
+def voter_id(poll_id):
+    import secrets
+    return st.session_state.setdefault(f"voter_id_{poll_id}", secrets.token_urlsafe(24))
+
+
+def comment_text(c, brief=None):
+    labels = {m.id: m.text for m in brief.must_haves} if brief else {}
+    return "; ".join([*(labels.get(x, x) for x in c.requirement_ids),
+                      *(["Over budget"] if c.over_budget else []), c.text]).strip("; ")
 
 
 def friend_view(poll_id: str) -> None:
@@ -300,11 +304,6 @@ def friend_view(poll_id: str) -> None:
         st.markdown(f'<div class="c4m-outcome" style="background:{bg};color:{fg}">'
                     f'<div class="big">Thanks!</div><div>You voted {esc(label)}. Your friend will see it.</div></div>',
                     unsafe_allow_html=True)
-        if st.button("Vote as another friend"):
-            for k in (vkey, skey):
-                st.session_state.pop(k, None)
-            st.session_state[f"round_{poll_id}"] = rnd + 1
-            st.rerun()
         return
 
     vote = st.session_state.get(vkey)
@@ -336,7 +335,7 @@ def friend_view(poll_id: str) -> None:
         text = st.text_area("Anything else? (optional)",
                             placeholder="Share your thoughts…")
         if st.form_submit_button("Send", type="primary", use_container_width=True):
-            storage.add_comment(poll_id, name, vote, rejection_comment(brief, reasons, text))
+            storage.add_comments(poll_id, name, [vote_entry(0, vote, reasons, text)], voter_id=voter_id(poll_id))
             st.session_state[skey] = vote
             st.rerun()
     if st.button("Change my vote"):
@@ -356,11 +355,6 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
         st.markdown(f'<div class="c4m-outcome" style="background:{LIME};color:{INK}">'
                     '<div class="big">Thanks!</div><div>Your votes are in. Your friend will see them.</div></div>',
                     unsafe_allow_html=True)
-        if st.button("Vote as another friend"):
-            st.session_state.pop(skey, None)
-            st.session_state.pop(nkey, None)
-            st.session_state[f"round_{poll_id}"] = rnd + 1
-            st.rerun()
         return
 
     name = esc(brief.shopper_name)
@@ -374,7 +368,7 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
 
     def send(votes: list[tuple[int, str, str]], author: str) -> None:
         st.session_state[nkey] = author
-        storage.add_comments(poll_id, author, votes)
+        storage.add_comments(poll_id, author, votes, voter_id=voter_id(poll_id))
         for k in (pkey, ikey, vkey):
             st.session_state.pop(k, None)
         st.session_state[skey] = True
@@ -413,14 +407,13 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
             author = st.text_input("Your name", value=st.session_state.get(nkey, ""))
             selected = {}
             for i, product in enumerate(products):
-                if i != choice:
+                if choice == -1:
                     st.markdown(f"**{compare.short_name(product, i)}**")
                     selected[i] = rejection_reasons(brief, f"pick_reject_{poll_id}_{rnd}_{choice}_{i}")
             text = st.text_area("Why? (optional)", placeholder="e.g. Warmer, and it has a hood")
             if st.form_submit_button("Send", type="primary", use_container_width=True):
-                votes = [(i, "support" if i == choice else "against",
-                          rejection_comment(brief, selected.get(i, []), text if choice in (i, -1) else ""))
-                         for i in range(n)]
+                votes = ([vote_entry(choice, "preference", [], text)] if choice >= 0 else
+                         [vote_entry(i, "against", selected.get(i, []), text) for i in range(n)])
                 send(votes, author)
         if st.button("Change my pick"):
             st.session_state.pop(pkey)
@@ -453,7 +446,7 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                 selected[j] = rejection_reasons(brief, f"swipe_reject_{poll_id}_{rnd}_{j}")
         text = st.text_area("Why? (optional)", placeholder="e.g. The first one looks warmer, the others are over budget")
         if st.form_submit_button("Send", type="primary", use_container_width=True):
-            send([(j, v, rejection_comment(brief, selected.get(j, []), text)) for j, v, _ in votes], author)
+            send([vote_entry(j, v, selected.get(j, []), text) for j, v, _ in votes], author)
     if st.button("Start over"):
         votes.clear()
         st.rerun()
@@ -461,20 +454,20 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
 
 # ---------------------------------------------------------------- shopper: result
 def votes_bar_html(counts: dict) -> str:
-    total = sum(counts.values()) or 1
+    total = sum(counts.get(k, 0) for k in ("support", "against", "not_sure")) or 1
     segs = "".join(f'<div style="width:{100 * counts.get(k, 0) / total}%;background:{VOTE_STYLE[k][0]}"></div>'
                    for k in ("support", "not_sure", "against"))
     return (f'<div class="c4m-votebox"><div class="c4m-votes">{segs}</div>'
             f'<div style="font-size:.85rem;color:#6B6B78">♥ {counts.get("support", 0)} buy it · '
-            f'? {counts.get("not_sure", 0)} not sure · ✕ {counts.get("against", 0)} not now</div></div>')
+            f'? {counts.get("not_sure", 0)} not sure · ✕ {counts.get("against", 0)} not now · ★ {counts.get("preference", 0)} favorite</div></div>')
 
 
-def show_friend_votes(comments):
+def show_friend_votes(comments, brief=None):
     st.markdown("### What your friends think")
     st.markdown(votes_bar_html(vote_counts(comments)), unsafe_allow_html=True)
     for c in comments:
-        st.markdown(f'<div class="c4m-voterow"><b>{esc(c.author)}</b><span>{esc(VOTE_STYLE[c.vote][2])}</span></div>'
-                    f'<div class="c4m-comment">{esc(c.text)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="c4m-voterow"><b>{esc(c.author)}</b><span>{esc("★ Favorite" if c.vote == "preference" else VOTE_STYLE[c.vote][2])}</span></div>'
+                    f'<div class="c4m-comment">{esc(comment_text(c, brief))}</div>', unsafe_allow_html=True)
     if not comments:
         st.caption("No votes yet.")
 
@@ -499,7 +492,7 @@ def result_view(result_token: str) -> None:
     theme.image_preview(product, key=f"result_preview_{poll_id}")
     st.caption(f"{len(comments)} friend response{'s' if len(comments) != 1 else ''}")
 
-    show_friend_votes(comments)
+    show_friend_votes(comments, brief)
     rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     if rkey not in st.session_state:
         if not st.button("Analyze", type="primary", use_container_width=True):
@@ -520,14 +513,14 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     """2-3 products: a comparison on top, then one tab per product with the usual result."""
     n = len(products)
     per = [[c for c in comments if c.product_index == i] for i in range(n)]
-    friends = len(per[0])
+    friends = max((len(x) for x in per), default=0)
     st.caption(f"{n} products · {friends} friend response{'s' if friends != 1 else ''}")
     rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     keys = [f"{rkey}_{i}" for i in range(n)]
     for i, product in enumerate(products):
         with st.expander(f"Friend votes · {compare.short_name(product, i)}", expanded=True):
             theme.product_strip(product, brief)
-            show_friend_votes(per[i])
+            show_friend_votes(per[i], brief)
     if not all(k in st.session_state for k in keys):
         if not st.button("Analyze", type="primary", use_container_width=True):
             st.code(f"{base_url()}?poll={poll_id}", language=None)
@@ -604,7 +597,7 @@ def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
             if link.must_have_id == m.id:
                 c = by_id[link.comment_id]
                 said.append(f'<div class="c4m-comment">{STANCE_ICON[link.stance]} <b>{esc(c.author)}</b>: '
-                            f'{esc(c.text)}</div>')
+                            f'{esc(comment_text(c, brief))}</div>')
         if said:
             inner += '<div class="c4m-said">Friends said</div>' + "".join(said)
         cards.append(f'<div class="c4m-card" style="border-left-color:{color}">{inner}</div>')
@@ -619,7 +612,7 @@ def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
 
     taste = [by_id[l.comment_id] for l in result.comment_links if not l.must_have_id and by_id[l.comment_id].text.strip()]
     if taste:
-        items = "".join(f'<div class="c4m-comment">💬 <b>{esc(c.author)}</b>: {esc(c.text) or "(no comment)"}</div>'
+        items = "".join(f'<div class="c4m-comment">💬 <b>{esc(c.author)}</b>: {esc(comment_text(c, brief)) or "(no comment)"}</div>'
                         for c in taste)
         st.markdown(f'<div class="c4m-outcome" style="background:{PINK};color:{INK}">'
                     f'<h4 style="margin:0">Taste & other comments</h4>{items}</div>', unsafe_allow_html=True)
