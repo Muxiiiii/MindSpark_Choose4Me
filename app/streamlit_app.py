@@ -183,10 +183,13 @@ def read_product(inp: dict, currency: str, label: str):
     try:
         shot_urls = [vision.to_data_url(raw) for raw in images]
         with st.spinner("Reading product images…"):
-            details = vision.inspect_images(shot_urls)
+            try:
+                details = vision.inspect_images(shot_urls)
+            except RuntimeError:
+                details = None
         if details is None:
-            st.error("AI could not read the images. Please try again.")
-            return None
+            st.warning("AI image reading is temporarily unavailable. Your friends can still vote on the photos; unverified details will remain unknown.")
+            details = {"text": "", "visual_title": "", "visual_description": ""}
         product = extract.from_text(details["text"], source="screenshot",
                                     title=inp["title"] or None, price=inp["price"] or None,
                                     currency=inp["price_currency"] if inp["price"] and inp["price_currency"] != "Unknown" else None)
