@@ -111,3 +111,8 @@ def add_comments(poll_id: str, author: str, votes: list[tuple], *, voter_id=None
             if claimed.rowcount == 0:
                 return
         conn.executemany("INSERT INTO comments(poll_id, payload) VALUES (?, ?)", records)
+
+
+def submission_count(poll_id: str) -> int:
+    with _db() as conn:
+        return conn.execute("SELECT COUNT(*) FROM submissions WHERE poll_id=?", (poll_id,)).fetchone()[0]
