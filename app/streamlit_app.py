@@ -169,9 +169,10 @@ def product_inputs(i: int, n: int) -> dict:
     with st.expander("Add name or price (optional)"):
         title = st.text_input("Product name", key=f"title_{i}")
         price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}")
+        price_currency = st.selectbox("Product price currency", ["Unknown", "USD", "EUR", "GBP", "CAD", "CNY", "JPY"], key=f"price_currency_{i}")
     if i < n - 1:
         st.divider()
-    return dict(image_key=f"paste_{i}", title=title, price=price)
+    return dict(image_key=f"paste_{i}", title=title, price=price, price_currency=price_currency)
 
 
 def read_product(inp: dict, currency: str, label: str):
@@ -188,7 +189,7 @@ def read_product(inp: dict, currency: str, label: str):
             return None
         product = extract.from_text(details["text"], source="screenshot",
                                     title=inp["title"] or None, price=inp["price"] or None,
-                                    currency=currency if inp["price"] else None)
+                                    currency=inp["price_currency"] if inp["price"] and inp["price_currency"] != "Unknown" else None)
         if details["text"].strip():
             product = summarize(product)
         return product.model_copy(update={
