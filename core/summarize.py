@@ -36,7 +36,8 @@ def summarize(product: Product) -> Product:
         if product.price is None and isinstance(raw.get("price"), (int, float)):
             if _price_on_page(float(raw["price"]), product.page_text):
                 updates["price"] = float(raw["price"])
-                updates["currency"] = product.currency or raw.get("currency")
+                currency = str(raw.get("currency") or "").strip().upper()
+                updates["currency"] = currency if re.fullmatch(r"[A-Z]{3}", currency) else None
         highlights = []
         for h in raw.get("highlights") or []:
             if isinstance(h, dict) and h.get("text") and quote_in_text(h.get("evidence"), product.page_text):

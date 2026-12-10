@@ -1,0 +1,63 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+from core import storage, feedback, check_musthaves
+from core.schemas import Brief, Product, MustHave
+
+
+def test_twenty_concurrent_votes(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "POLLS_DIR", tmp_path)
+    poll = storage.create_poll(Brief(intended_use="test"), Product(title="Jacket"))
+    barrier = Barrier(20)
+    def vote(i):
+        barrier.wait(timeout=20)
+        storage.add_comment(poll, str(i), "support", "", voter_id=str(i))
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        list(pool.map(vote, range(20)))
+    _, _, comments = storage.load_poll(poll)
+    assert len(comments) == 20
+    assert len({c.id for c in comments}) == 20
+    assert {c.author for c in comments} == {str(i) for i in range(20)}
+
+
+def test_private_result_and_duplicate(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "POLLS_DIR", tmp_path)
+    poll = storage.create_poll(Brief(intended_use="test"), Product())
+    private = storage.result_token_for_created_poll(poll)
+    assert private != poll
+    assert storage.poll_for_result(poll) is None
+    assert storage.poll_for_result(private) == poll
+    for _ in range(2):
+        storage.add_comment(poll, "friend", "support", "", voter_id="same")
+    assert len(storage.load_poll(poll)[2]) == 1
+    assert storage.load_products(poll, include_comments=False)[2] == []
+
+
+def test_preference_not_rejection(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "POLLS_DIR", tmp_path)
+    poll = storage.create_poll(Brief(intended_use="test"), [Product(), Product()])
+    storage.add_comments(poll, "friend", [(0, "preference", "")], voter_id="a")
+    comments = storage.load_products(poll)[2]
+    assert len(comments) == 1
+    assert feedback.vote_counts(comments)["against"] == 0
+    assert feedback.vote_counts(comments)["preference"] == 1
+
+
+def test_structured_reason_without_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "POLLS_DIR", tmp_path)
+    brief = Brief(intended_use="test", must_haves=[MustHave(id="m1", text="Has a hood")])
+    poll = storage.create_poll(brief, Product())
+    storage.add_comment(poll, "friend", "against", "", requirement_ids=["m1"])
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Structured reason must not require an AI call")
+    monkeypatch.setattr(feedback.llm, "call_json", unexpected)
+    links = feedback.link_comments(brief, storage.load_poll(poll)[2])
+    assert links[0].must_have_id == "m1"
+
+
+def test_visual_cannot_verify_washing(monkeypatch):
+    brief = Brief(intended_use="test", must_haves=[MustHave(id="m1", text="Machine washable")])
+    product = Product(page_text="Dry clean only", visual_description="A jacket")
+    monkeypatch.setattr(check_musthaves.llm, "call_json", lambda *a, **k: {
+        "checks": [{"must_have_id": "m1", "status": "met", "basis": "visual", "note": "Looks washable"}]})
+    assert check_musthaves.check_must_haves(brief, product)[0].status != "met"

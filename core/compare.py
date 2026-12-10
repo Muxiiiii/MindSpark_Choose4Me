@@ -22,7 +22,7 @@ def ruled_out(result: DecisionResult) -> bool:
 def ranking(results: list[DecisionResult]) -> list[int]:
     """Product indexes, best first."""
     return sorted(range(len(results)), key=lambda i: (OUTCOME_RANK[results[i].outcome], -met(results[i]),
-                                                       -results[i].vote_counts.get("support", 0), i))
+                                                       -results[i].vote_counts.get("support", 0), -results[i].vote_counts.get("preference", 0), i))
 
 
 def short_name(product: Product, i: int, limit: int = 40) -> str:
@@ -44,6 +44,9 @@ def best_fit(products: list[Product], results: list[DecisionResult]) -> str:
         unknown = sum(c.status == "not_stated" for c in r.checks)
         why = (f"nothing rules it out, but check {unknown} must-have{'s' if unknown != 1 else ''} first"
                if unknown else "nothing rules it out, but check the price first")
-    total = sum(r.vote_counts.values())
+    total = sum(r.vote_counts.get(v, 0) for v in ("support", "against", "not_sure"))
     votes = f" {r.vote_counts.get('support', 0)} of {total} friends said buy it." if total else ""
+    preferences = r.vote_counts.get("preference", 0)
+    if preferences:
+        votes += f" {preferences} friends picked it as their favorite."
     return f"{why[0].upper() + why[1:]}.{votes}"
