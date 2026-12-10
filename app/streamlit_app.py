@@ -121,7 +121,7 @@ def shopper_view() -> None:
         return
     st.session_state.pop("pending_poll", None)
 
-    must_haves = [MustHave(id=f"m{i + 1}", text=t.strip()) for i, t in enumerate(re.split(r"[\n,，]+", mh_text)) if t.strip()]
+    must_haves = [MustHave(id=f"m{i + 1}", text=t.strip()) for i, t in enumerate(re.split(r"\n+|(?<!\d)[,，]|[,，](?!\d)", mh_text)) if t.strip()]
     who = st.session_state.get("demo_user", "")
     brief = Brief(intended_use=use, budget=budget or None, currency=currency, must_haves=must_haves,
                   owned_items=owned, main_uncertainty=uncertainty,
@@ -188,7 +188,7 @@ def read_product(inp: dict, currency: str, label: str):
             return None
         product = extract.from_text(details["text"], source="screenshot",
                                     title=inp["title"] or None, price=inp["price"] or None,
-                                    currency=currency)
+                                    currency=currency if inp["price"] else None)
         if details["text"].strip():
             product = summarize(product)
         return product.model_copy(update={
@@ -491,8 +491,12 @@ def result_view(poll_id: str) -> None:
             st.code(f"{base_url()}?poll={poll_id}", language=None)
             st.caption("Friend link above. Analyze once a few friends have voted.")
             return
-        with st.spinner("Checking the page against your must-haves…"):
-            st.session_state[rkey] = run_decision(brief, product, comments, cache=st.session_state.setdefault("decision_stages", {}))
+        try:
+            with st.spinner("Checking the page against your must-haves…"):
+                st.session_state[rkey] = run_decision(brief, product, comments, cache=st.session_state.setdefault("decision_stages", {}))
+        except Exception:
+            st.error("Analysis could not be completed. Please try again.")
+            return
         st.rerun()  # redraw without the Analyze button
     result_detail(brief, product, comments, rkey)
 
@@ -514,9 +518,13 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
             st.code(f"{base_url()}?poll={poll_id}", language=None)
             st.caption("Friend link above. Analyze once a few friends have voted.")
             return
-        with st.spinner("Checking each product against your must-haves…"):
-            for i, product in enumerate(products):
-                st.session_state[keys[i]] = run_decision(brief, product, per[i], cache=st.session_state.setdefault("decision_stages", {}))
+        try:
+            with st.spinner("Checking each product against your must-haves…"):
+                for i, product in enumerate(products):
+                    st.session_state[keys[i]] = run_decision(brief, product, per[i], cache=st.session_state.setdefault("decision_stages", {}))
+        except Exception:
+            st.error("Analysis could not be completed. Please try again.")
+            return
         st.rerun()
     results = [st.session_state[k] for k in keys]
 
