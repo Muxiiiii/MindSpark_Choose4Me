@@ -513,7 +513,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
     """2-3 products: a comparison on top, then one tab per product with the usual result."""
     n = len(products)
     per = [[c for c in comments if c.product_index == i] for i in range(n)]
-    friends = max((len(x) for x in per), default=0)
+    friends = storage.submission_count(poll_id)
     st.caption(f"{n} products · {friends} friend response{'s' if friends != 1 else ''}")
     rkey = f"result_{poll_id}_{decision_cache_key(brief, products, comments)}"
     keys = [f"{rkey}_{i}" for i in range(n)]
@@ -549,10 +549,10 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
         r = results[i]
         label = theme.OUTCOME_STYLE[r.outcome][2]
         out = ' <span class="c4m-tag">Ruled out</span>' if compare.ruled_out(r) else ""
-        total = sum(r.vote_counts.values())
+        total = sum(r.vote_counts.get(v, 0) for v in ("support", "against", "not_sure"))
         rows.append(f'<tr><td><b>{esc(compare.short_name(products[i], i))}</b>{out}</td><td>{esc(label)}</td>'
                     f'<td>{compare.met(r)}/{len(r.checks)} met</td>'
-                    f'<td>♥ {r.vote_counts.get("support", 0)} of {total}</td></tr>')
+                    f'<td>♥ {r.vote_counts.get("support", 0)} of {total} · ★ {r.vote_counts.get("preference", 0)} favorites</td></tr>')
     st.markdown('<table class="c4m-compare"><tr><th>Product</th><th>Verdict</th><th>Must-haves</th>'
                 f'<th>Friends</th></tr>{"".join(rows)}</table>', unsafe_allow_html=True)
 
