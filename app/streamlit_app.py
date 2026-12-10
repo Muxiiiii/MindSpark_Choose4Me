@@ -5,7 +5,7 @@
 Three views, switched by URL query params:
   (default)     shopper: write the brief, add the product, create a poll
   ?poll=<id>    friend: swipe the product card to vote, then say why
-  ?result=<id>  shopper: must-have check, comments grouped by must-have, outcome
+  ?result=<private token>  shopper: must-have check, comments grouped by must-have, outcome
 """
 from __future__ import annotations
 
@@ -218,7 +218,11 @@ def poll_created_view(poll_id: str) -> None:
                              for h in products[0].highlights), unsafe_allow_html=True)
 
     poll_url = f"{base_url()}?poll={poll_id}"
-    result_url = f"{base_url()}?result={poll_id}"
+    result_token = storage.result_token_for_created_poll(poll_id)
+    if not result_token:
+        st.error("Poll not found.")
+        return
+    result_url = f"{base_url()}?result={result_token}"
     with st.container(key="card_share"):
         st.markdown("#### Send this link to friends")
         st.caption("Copy it (button on the right) and paste it in your group chat.")
@@ -273,7 +277,7 @@ def rejection_comment(brief: Brief, reasons: list[str], text: str) -> str:
 
 
 def friend_view(poll_id: str) -> None:
-    loaded = storage.load_products(poll_id)
+    loaded = storage.load_products(poll_id, include_comments=False)
     if not loaded:
         st.error("Poll not found.")
         return
@@ -469,7 +473,11 @@ def show_friend_votes(comments):
         st.caption("No votes yet.")
 
 
-def result_view(poll_id: str) -> None:
+def result_view(result_token: str) -> None:
+    poll_id = storage.poll_for_result(result_token)
+    if poll_id is None:
+        st.error("Invalid or expired private results link.")
+        return
     loaded = storage.load_products(poll_id)
     if not loaded:
         st.error("Poll not found.")
