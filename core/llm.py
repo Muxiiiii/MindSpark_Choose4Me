@@ -111,6 +111,9 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                           "contents": [{"role": "user", "parts": parts}],
                           "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}})
                 logging.warning("Gemini response: task=%s HTTP=%s", task, response.status_code)
+                if response.status_code in {500, 502, 503, 504} and attempt < retries:
+                    time.sleep(min(2 ** attempt, 8))
+                    continue
                 body = response.json()
                 if response.status_code != 200:
                     message = str(body.get("error", {}).get("message", "Request failed")).replace(key, "[redacted]")[:500]
@@ -134,6 +137,7 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 logging.warning("Gemini failure: task=%s type=%s", task, type(exc).__name__)
                 if attempt == retries:
                     raise RuntimeError("Gemini could not complete the request. Check connectivity or try again.") from None
+                time.sleep(min(2 ** attempt, 8))
     from openai import OpenAI
     options = dict(api_key=key, timeout=60, max_retries=0)
     if mode() == "gemini":
