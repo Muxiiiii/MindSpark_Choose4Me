@@ -30,6 +30,9 @@ def _db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             poll_id TEXT NOT NULL REFERENCES polls(poll_id),
             payload TEXT NOT NULL)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS submissions (
+            poll_id TEXT NOT NULL REFERENCES polls(poll_id), voter_id TEXT NOT NULL,
+            PRIMARY KEY(poll_id, voter_id))""")
         conn.commit()
         with conn:
             yield conn
@@ -82,21 +85,29 @@ def load_products(poll_id: str, *, include_comments: bool = True) -> tuple[Brief
             [Comment(**{**json.loads(payload), "id": f"c{cid}"}) for cid, payload in comments])
 
 
-def add_comment(poll_id: str, author: str, vote: str, text: str, product_index: int = 0) -> None:
-    add_comments(poll_id, author, [(product_index, vote, text)])
+def add_comment(poll_id: str, author: str, vote: str, text: str, product_index: int = 0, *, requirement_ids=None, over_budget=False, voter_id=None) -> None:
+    add_comments(poll_id, author, [(product_index, vote, text, requirement_ids or [], over_budget)], voter_id=voter_id)
 
 
-def add_comments(poll_id: str, author: str, votes: list[tuple[int, str, str]]) -> None:
+def add_comments(poll_id: str, author: str, votes: list[tuple], *, voter_id=None) -> None:
     with _db() as conn:
-        row = conn.execute("SELECT products FROM polls WHERE poll_id=?", (poll_id,)).fetchone()
+        row = conn.execute("SELECT products, brief FROM polls WHERE poll_id=?", (poll_id,)).fetchone()
         if row is None:
             raise ValueError("Poll not found.")
         count = len(json.loads(row[0]))
+        valid_ids = {m.id for m in Brief.model_validate_json(row[1]).must_haves}
         records = []
-        for product_index, vote, text in votes:
+        for entry in votes:
+            product_index, vote, text = entry[:3]
+            ids, over = entry[3:] if len(entry) == 5 else ([], False)
             if not 0 <= product_index < count:
                 raise ValueError("Invalid product.")
             payload = Comment(id="", author=author or "friend", vote=vote, text=text,
-                              product_index=product_index).model_dump_json()
+                              product_index=product_index, requirement_ids=[x for x in ids if x in valid_ids],
+                              over_budget=bool(over)).model_dump_json()
             records.append((poll_id, payload))
+        if voter_id:
+            claimed = conn.execute("INSERT OR IGNORE INTO submissions VALUES (?, ?)", (poll_id, voter_id))
+            if claimed.rowcount == 0:
+                return
         conn.executemany("INSERT INTO comments(poll_id, payload) VALUES (?, ?)", records)
