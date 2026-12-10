@@ -10,6 +10,8 @@ TODO (owner: must-have check):
 """
 from __future__ import annotations
 
+import re
+
 from . import llm, prompts
 from .evidence import quote_in_text
 from .schemas import Brief, MustHaveCheck, Product
@@ -19,6 +21,11 @@ MAX_PAGE_CHARS = 30000  # pasted store pages are long; gpt-4o-mini handles this 
 
 def _format_must_haves(brief: Brief) -> str:
     return "\n".join(f"- {m.id}: {m.text}" for m in brief.must_haves)
+
+
+def _visual_allowed(text: str) -> bool:
+    # Conservative: only standalone, subjective style or clearly visible color terms.
+    return bool(re.fullmatch(r"(?:(?:very|simple|minimalist|classic|casual|formal|elegant|chic|stylish|sporty|dressy|cute|modern|vintage|professional|black|white|red|blue|green|pink|purple|brown|beige|grey|gray|yellow|orange|navy)(?:[ -]+|$))+", text.strip().lower()))
 
 
 def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
@@ -45,17 +52,17 @@ def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
         c = proposed.get(m.id)
         if c is None:
             results.append(MustHaveCheck(must_have_id=m.id, status="not_stated",
-                                         note="no model answer for this must-have"))
+                                         note="The available information does not confirm this requirement."))
             continue
-        if c.basis == "visual" and product.visual_description and c.note.strip():
+        if c.basis == "visual" and _visual_allowed(m.text) and product.visual_description and c.note.strip():
             results.append(c.model_copy(update={"evidence": None}))
             continue
         if c.basis == "visual":
-            c = c.model_copy(update={"basis": "text", "status": "not_stated", "evidence": None})
+            c = c.model_copy(update={"basis": "text", "status": "not_stated", "evidence": None, "note": "The available information does not confirm this requirement."})
         if c.status in ("met", "not_met") and not quote_in_text(c.evidence, product.page_text):
             results.append(MustHaveCheck(
                 must_have_id=m.id, status="not_stated", evidence=None,
-                note=f"model said {c.status} but its quote was not found on the page",
+                note="The available information does not confirm this requirement.",
             ))
             continue
         if c.status == "not_stated":

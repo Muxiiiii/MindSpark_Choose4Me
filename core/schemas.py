@@ -20,7 +20,7 @@ MustHaveStatus = Literal["met", "not_met", "not_stated"]
 # check_first: nothing rules it out, but something important is unknown
 Outcome = Literal["buy", "do_not_buy_now", "check_first"]
 
-Vote = Literal["support", "against", "not_sure"]
+Vote = Literal["support", "against", "not_sure", "preference"]
 
 
 class MustHave(BaseModel):
@@ -70,6 +70,8 @@ class Comment(BaseModel):
     author: str = "friend"
     vote: Vote = "not_sure"
     text: str = ""
+    requirement_ids: list[str] = Field(default_factory=list)
+    over_budget: bool = False
     product_index: int = 0  # which product of a multi-product poll this vote is for
 
 

@@ -18,6 +18,7 @@ Return JSON:
 Rules:
 - title: the product's own name, not the store name.
 - price: only the current price of this item as shown on the page; null if unclear or several prices.
+- currency: the original product price currency as an ISO 4217 code, never converted. Return null if ambiguous (for example an unqualified dollar sign with no country context).
 - highlights: 3 to 5 key facts (material, insulation, fit, features, care, size/weight...).
   "text" is a short plain phrase (max 10 words). "evidence" is copied EXACTLY from the page.
 - Ignore reviews, ads, recommendations for other products, shipping and navigation text."""

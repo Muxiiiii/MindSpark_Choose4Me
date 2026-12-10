@@ -15,7 +15,10 @@ report cost per decision later.
 from __future__ import annotations
 
 import json
+import logging
 import os
+import sqlite3
+from datetime import datetime, timezone
 import time
 from contextvars import ContextVar
 from pathlib import Path
@@ -74,6 +77,25 @@ def _log(record: dict) -> None:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
+def _reserve_call() -> None:
+    """Atomically reserve one provider attempt against a UTC-day deployment limit."""
+    limit = int(os.getenv("C4M_DAILY_CALL_LIMIT", "300"))
+    if limit < 1:
+        raise RuntimeError("AI usage limit reached.")
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(LOG_PATH.parent / "quota.sqlite3", timeout=30)
+    try:
+        with conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS quota (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)")
+            day = datetime.now(timezone.utc).date().isoformat()
+            conn.execute("INSERT OR IGNORE INTO quota VALUES (?, 0)", (day,))
+            updated = conn.execute("UPDATE quota SET calls=calls+1 WHERE day=? AND calls<?", (day, limit))
+            if updated.rowcount != 1:
+                raise RuntimeError("AI usage limit reached.")
+    finally:
+        conn.close()
+
+
 def call_json(system: str, user: str, task: str, retries: int = 1,
               images: list[str] | None = None) -> dict | None:
     """Ask the model for a JSON object. Returns None in mock mode or on failure.
@@ -83,8 +105,6 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
     """
     if mode() == "mock":
         return None
-
-    from openai import OpenAI
 
     settings = _settings.get()
     key = (settings[1] if settings is not None else "") or env_key(mode())
@@ -104,15 +124,23 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
             parts.append({"inlineData": {"mimeType": prefix[5:].split(";")[0], "data": data}})
         for attempt in range(retries + 1):
             try:
+                _reserve_call()
+                logging.warning("Gemini request: task=%s model=%s attempt=%s", task, model, attempt)
                 response = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                     headers={"x-goog-api-key": key}, timeout=60,
                     json={"systemInstruction": {"parts": [{"text": system}]},
                           "contents": [{"role": "user", "parts": parts}],
                           "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}})
+                logging.warning("Gemini response: task=%s HTTP=%s", task, response.status_code)
+                if response.status_code in {500, 502, 503, 504} and attempt < retries:
+                    time.sleep(min(2 ** attempt, 8))
+                    continue
                 body = response.json()
                 if response.status_code != 200:
-                    message = str(body.get("error", {}).get("message", "Request failed")).replace(key, "[redacted]")[:500]
+                    error = body.get("error", {})
+                    logging.warning("Gemini error status: %s", str(error.get("status", "unknown"))[:80])
+                    message = str(error.get("message", "Request failed")).replace(key, "[redacted]")[:500]
                     raise RuntimeError(f"Gemini HTTP {response.status_code}: {message}")
                 usage = body.get("usageMetadata", {})
                 _log({"task": task, "provider": "gemini", "model": model, "attempt": attempt,
@@ -129,9 +157,12 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 return result
             except RuntimeError:
                 raise
-            except (requests.RequestException, ValueError, KeyError, IndexError):
+            except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
+                logging.warning("Gemini failure: task=%s type=%s", task, type(exc).__name__)
                 if attempt == retries:
                     raise RuntimeError("Gemini could not complete the request. Check connectivity or try again.") from None
+                time.sleep(min(2 ** attempt, 8))
+    from openai import OpenAI
     options = dict(api_key=key, timeout=60, max_retries=0)
     if mode() == "gemini":
         options["base_url"] = "https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -141,6 +172,7 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
         user_content = [{"type": "text", "text": user}] + [
             {"type": "image_url", "image_url": {"url": url, "detail": "high"}} for url in images]
     for attempt in range(retries + 1):
+        _reserve_call()
         t0 = time.time()
         try:
             resp = client.chat.completions.create(
@@ -171,4 +203,4 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 detail = getattr(e, "message", "")
                 detail = str(detail).replace(key, "[redacted]")[:600]
                 raise RuntimeError(f"Gemini request failed ({type(e).__name__}): {detail}") from None
-    return None
+    raise RuntimeError("AI request failed. Please try again.")
