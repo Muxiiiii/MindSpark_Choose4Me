@@ -169,9 +169,15 @@ def product_inputs(i: int, n: int) -> dict:
     st.caption("Include product details if available.")
     with st.expander("Add name or price (optional)"):
         title = st.text_input("Product name", key=f"title_{i}")
-        price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}",
-                                help="Used when a current price cannot be confirmed from your images.")
-        price_currency = st.selectbox("Product price currency", ["Unknown", "USD", "EUR", "GBP", "CAD", "CNY", "JPY"], key=f"price_currency_{i}")
+        c1, c2 = st.columns([2, 1])
+        currency_key = f"price_currency_{i}"
+        currencies = ["USD", "EUR", "GBP", "CAD", "CNY", "JPY"]
+        if st.session_state.get(currency_key, "USD") not in currencies:
+            st.session_state[currency_key] = "USD"
+        price_currency = c2.selectbox("Currency", currencies, key=currency_key)
+        symbol = {"USD": "$", "EUR": "€", "GBP": "£", "CAD": "C$", "CNY": "¥", "JPY": "¥"}[price_currency]
+        price = c1.number_input(f"Price ({symbol})", min_value=0.0, value=0.0, key=f"price_{i}",
+                                help="Leave at 0 for unknown. Used when a current price cannot be confirmed from your images.")
     if i < n - 1:
         st.divider()
     return dict(image_key=f"paste_{i}", title=title, price=price, price_currency=price_currency)
