@@ -35,4 +35,4 @@ def test_no_votes_yet():
 
 def test_page_silent_on_everything():
     r = result(["not_stated", "not_stated", "not_stated"], {"support": 4, "not_sure": 1})
-    assert headline(r) == "4 of 5 friends say buy it, but none of your 3 must-haves are on the page."
+    assert headline(r) == "4 of 5 friends say buy it, but none of your 3 must-haves are confirmed."

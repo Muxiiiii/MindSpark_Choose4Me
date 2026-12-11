@@ -68,7 +68,7 @@ def test_example_scenario_runs_end_to_end_in_mock_mode():
     s = json.loads((ROOT / "data/scenarios/s01_winter_jacket.json").read_text())
     r = run_decision(Brief(**s["brief"]), Product(**s["product"]), [Comment(**c) for c in s["comments"]])
     assert r.outcome == "check_first"  # mock mode: nothing can be verified
-    assert len(r.checks) == 3 and len(r.comment_links) == 5
+    assert len(r.checks) == 4 and len(r.comment_links) == 5  # 3 must-haves + the automatic budget check
 
 
 def test_summary_keeps_only_verified_highlights_and_prices(monkeypatch):
@@ -83,6 +83,27 @@ def test_summary_keeps_only_verified_highlights_and_prices(monkeypatch):
     assert p.highlights == ["Detachable hood"]
     fake["price"] = 79.0  # not on the page -> stays unknown
     assert sm.summarize(Product(page_text=page)).price is None
+
+
+def test_bare_dollar_defaults_to_usd_unless_user_picks_cad(monkeypatch):
+    from core import summarize as sm
+    page = "Cloudsurfer 2\n$125.00 (was $160.00)\nBuilt for everyday running."
+    fake = {"title": "Cloudsurfer 2", "price": 125.0, "currency": None, "highlights": []}
+    monkeypatch.setattr(sm.llm, "call_json", lambda *a, **k: fake)
+    assert sm.summarize(Product(page_text=page, source="screenshot")).currency == "USD"
+    assert sm.summarize(Product(page_text=page, source="screenshot"), currency_hint="CAD").currency == "CAD"
+    fake["currency"] = "USD"  # the user's CAD pick wins over the model's guess for a bare $
+    assert sm.summarize(Product(page_text=page, source="screenshot"), currency_hint="CAD").currency == "CAD"
+
+
+def test_marked_dollar_keeps_page_currency(monkeypatch):
+    from core import summarize as sm
+    fake = {"title": "Boot", "price": 125.0, "currency": "CAD", "highlights": []}
+    monkeypatch.setattr(sm.llm, "call_json", lambda *a, **k: fake)
+    for page in ("Boot\nC$125.00", "Boot\nCA$ 125", "Boot\n$125.00 CAD"):
+        assert sm.summarize(Product(page_text=page, source="screenshot")).currency == "CAD", page
+    fake["currency"] = "EUR"
+    assert sm.summarize(Product(page_text="Boot\n€125.00", source="screenshot"), currency_hint="CAD").currency == "EUR"
 
 
 def test_bot_check_page_is_detected():

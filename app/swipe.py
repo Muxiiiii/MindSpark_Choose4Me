@@ -48,6 +48,11 @@ CSS = """
 dialog { width:min(92vw,760px); max-height:85dvh; overflow:auto; border:0; border-radius:12px; padding:12px; }
 dialog::backdrop { background:rgba(0,0,0,.65); }
 dialog img { display:block; width:100%; height:auto; margin:10px 0; }
+.pickable .card { height:570px; display:flex; flex-direction:column; cursor:pointer; border:2px solid transparent; transition:border-color .15s, box-shadow .15s, transform .15s; }
+.pickable .card:hover, .pickable .card:focus-visible { border-color:#16161d; box-shadow:0 12px 30px rgba(22,22,29,.18); transform:translateY(-2px); outline:none; }
+.pickable .body { flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; cursor:pointer; } .pickable .body::-webkit-scrollbar { display:none; }
+.pickable .slide img { height:200px; cursor:pointer; }
+@media(max-width:640px) { .pickable .card { height:auto; } }
 @media(max-width:480px) { .body { padding:10px 15px 16px; } .slide img { height:clamp(105px,22dvh,175px); } }
 """
 JS = """
@@ -88,7 +93,7 @@ export default function({data,setTriggerValue,parentElement}) {
     track.addEventListener('pointerup',e=>{
       if(!tap||tap.id!==e.pointerId)return;
       const dx=e.clientX-tap.x,dy=e.clientY-tap.y;tap=null;
-      if(Math.abs(dx)>8||Math.abs(dy)>8||done)return;
+      if(Math.abs(dx)>8||Math.abs(dy)>8||done||data.pickable)return;
       if(photos.length===1){full();return;}
       const rect=track.getBoundingClientRect();
       go(e.clientX-rect.left<rect.width/2?-1:1);
@@ -149,6 +154,13 @@ export default function({data,setTriggerValue,parentElement}) {
     stack.addEventListener('lostpointercapture',()=>{if(gesture)reset();});
     stack.addEventListener('pointerleave',()=>{if(gesture&&!gesture.locked)reset();});
 
+  }
+  if(data.pickable){  // Pick one: the whole card is the button; arrows still browse photos
+    wrap.classList.add('pickable');card.tabIndex=data.preview_only?-1:0;card.setAttribute('role','button');
+    card.setAttribute('aria-label','Pick '+(data.title||'this product'));
+    const pick=()=>{if(!data.preview_only)setTriggerValue('vote','pick');};
+    card.addEventListener('click',e=>{if(!e.target.closest('button,dialog'))pick();});
+    card.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===card)pick();});
   }
   stack.append(card);wrap.append(stack);if(!data.gallery_only)wrap.append(votes);else wrap.classList.add('gallery-only');
   root.append(wrap);

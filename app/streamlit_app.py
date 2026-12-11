@@ -41,6 +41,7 @@ import theme  # noqa: E402
 import vote_only_note  # noqa: E402
 from swipe import swipe_card
 from clipboard_images import image_picker, saved_images  # noqa: E402
+from share_qr import qr_png  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
 
 from core import compare, extract, storage, vision
@@ -175,7 +176,8 @@ def product_inputs(i: int, n: int) -> dict:
         currencies = ["USD", "EUR", "GBP", "CAD", "CNY", "JPY"]
         if st.session_state.get(currency_key, "USD") not in currencies:
             st.session_state[currency_key] = "USD"
-        price_currency = c2.selectbox("Currency", currencies, key=currency_key)
+        price_currency = c2.selectbox("Currency", currencies, key=currency_key,
+                                      help="If the page only shows $, we use this currency (default USD).")
         symbol = {"USD": "$", "EUR": "€", "GBP": "£", "CAD": "C$", "CNY": "¥", "JPY": "¥"}[price_currency]
         price = c1.number_input(f"Price ({symbol})", min_value=0.0, value=0.0, key=f"price_{i}",
                                 help="Leave at 0 for unknown. Used when a current price cannot be confirmed from your images.")
@@ -206,7 +208,7 @@ def read_product(inp: dict, currency: str, label: str):
                                     currency=inp["price_currency"] if inp["price"] and inp["price_currency"] != "Unknown" else None)
         if details["text"].strip():
             try:
-                product = summarize(product)
+                product = summarize(product, currency_hint=inp["price_currency"])
             except RuntimeError:
                 st.warning("Product summary is temporarily unavailable. Your images and extracted text are still saved. You can enter missing price details manually before creating another poll.")
         return product.model_copy(update={
@@ -244,6 +246,11 @@ def poll_created_view(poll_id: str) -> None:
         st.markdown("#### Send this link to friends")
         st.caption("Copy it (button on the right) and paste it in your group chat.")
         st.code(poll_url, language=None)
+        qr = qr_png(poll_url)
+        with st.container(key="share_qr", horizontal_alignment="center", gap="small"):
+            st.image(qr, caption="Or let them scan this", width=180)
+            st.download_button("Download QR code", qr, file_name="choose4me-poll-qr.png", mime="image/png",
+                               type="tertiary", key=f"qr_dl_{poll_id}")
         st.link_button("Preview what friends see", f"{base_url()}?preview={poll_id}", use_container_width=True)
     st.markdown("#### Your results link (just for you)")
     st.caption("Bookmark it to come back later.")
@@ -325,9 +332,8 @@ def friend_preview_view(poll_id: str) -> None:
                 for i in range(start, start + size):
                     product = products[i]
                     with st.container(key=f"preview_pickcard_{i}"):
-                        swipe_card({**card_data(brief, product), "gallery_only": True, "preview_only": True},
+                        swipe_card({**card_data(brief, product), "gallery_only": True, "pickable": True, "preview_only": True},
                                    key=f"preview_gallery_{poll_id}_{i}")
-                        st.button(f"Pick {compare.short_name(product, i)}", key=f"preview_pick_{i}", disabled=True)
                         if product.url:
                             st.caption(f"[Open the product page]({product.url})")
             start += size
@@ -441,8 +447,8 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
                     for i in range(start, start + size):
                         product = products[i]
                         with st.container(key=f"pickcard_{i}"):
-                            swipe_card({**card_data(brief, product), "gallery_only": True}, key=f"gallery_{poll_id}_{rnd}_{i}")
-                            if st.button(f"Pick {compare.short_name(product, i)}", key=f"pickbtn_{poll_id}_{rnd}_{i}"):
+                            if swipe_card({**card_data(brief, product), "gallery_only": True, "pickable": True},
+                                          key=f"gallery_{poll_id}_{rnd}_{i}") == "pick":
                                 st.session_state[pkey] = i
                                 st.rerun()
                             if product.url:
