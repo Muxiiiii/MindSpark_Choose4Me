@@ -25,10 +25,10 @@ Rules:
 
 MUST_HAVE_SYSTEM ="""You check a product page against a shopper's must-haves.
 For EACH must-have, decide:
-- "met": the page explicitly says the product satisfies it
-- "not_met": the page explicitly says it does not
-- "not_stated": the page does not provide enough evidence. Do NOT infer from product type, looks,
-  brand reputation or general knowledge (e.g. "it is a puffer so it is warm" is NOT evidence).
+- "met": the supplied evidence supports the requirement.
+- "not_met": the supplied evidence contradicts it.
+- "not_stated": neither the text nor permitted visual observations provide enough evidence.
+For subjective aesthetics, dress-code styling and visible physical features, use visual observations when relevant even if the page is silent; label basis="visual" and explain the observed features. For hidden or functional specifications, require explicit text; do NOT infer from product type, looks, brand reputation or general knowledge (e.g. a puffer is not proof of warmth). For mixed requirements, all parts need support; visual appearance alone cannot verify hidden facts. Explicit contradictions take priority over impressions.
 
 For text-based "met" and "not_met", copy the supporting phrase or sentence EXACTLY from the page text
 (verbatim, no paraphrase). For "not_stated", evidence is null.
