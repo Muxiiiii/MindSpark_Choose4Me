@@ -610,7 +610,7 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
 
 
 def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
-    """The single-product result: outcome card, must-have cards, questions, taste comments."""
+    """The single-product result: outcome card, must-have cards and questions."""
     result = st.session_state[rkey]
     bg, fg, label, tagline = theme.OUTCOME_STYLE[result.outcome]
     st.markdown(f'<div class="c4m-outcome" style="background:{bg};color:{fg}"><div class="big">{label}</div>'
@@ -658,12 +658,6 @@ def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
                     f'<h4 style="margin:0 0 .4rem;color:#fff">Check before buying</h4><ul>{items}</ul></div>',
                     unsafe_allow_html=True)
 
-    taste = [by_id[l.comment_id] for l in result.comment_links if not l.must_have_id and by_id[l.comment_id].text.strip()]
-    if taste:
-        items = "".join(f'<div class="c4m-comment">💬 <b>{esc(c.author)}</b>: {esc(comment_text(c, brief)) or "(no comment)"}</div>'
-                        for c in taste)
-        st.markdown(f'<div class="c4m-outcome" style="background:{PINK};color:{INK}">'
-                    f'<h4 style="margin:0">Taste & other comments</h4>{items}</div>', unsafe_allow_html=True)
 
 
 def valid_email(text: str) -> bool:
