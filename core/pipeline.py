@@ -44,7 +44,7 @@ def run_decision(brief: Brief, product: Product, comments: list[Comment],
     check_key = _key("checks", requirements, product.page_text, product.visual_description, brief.intended_use)
     checks = _cached(cache, check_key, lambda: check_must_haves(brief, product) if requirements else [],
                      lambda rows: all(c.note != "no model answer for this must-have" for c in rows))
-    links = _cached(cache, _key("links", requirements, [c.model_dump() for c in comments]),
+    links = _cached(cache, _key("links", requirements, brief.budget, brief.currency, [c.model_dump() for c in comments]),
                     lambda: link_comments(brief, comments))
     votes = vote_counts(comments)
     fx_needed = brief.budget is not None and product.price is not None and product.currency and product.currency.upper() != brief.currency.upper()
