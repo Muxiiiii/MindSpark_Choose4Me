@@ -94,3 +94,10 @@ def test_secret_key_only_in_apikey_header(monkeypatch):
     assert "Authorization" not in remote._headers()
     monkeypatch.setenv("SUPABASE_KEY", "eyJlegacy")
     assert remote._headers()["Authorization"] == "Bearer eyJlegacy"
+
+
+def test_has_submitted_matches_local_storage(fake):
+    pid = remote.create_poll(Brief(intended_use="x"), Product(title="A"))
+    assert not remote.has_submitted(pid, "browser-1")
+    remote.add_comments(pid, "Ann", [(0, "support", "")], voter_id="browser-1")
+    assert remote.has_submitted(pid, "browser-1") and not remote.has_submitted(pid, "browser-2")

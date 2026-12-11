@@ -130,5 +130,5 @@ def submission_count(poll_id: str) -> int:
 # Persistent storage on Streamlit Cloud: same functions, stored in Supabase instead of the local disk.
 if os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_KEY"):
     from .storage_remote import (add_comment, add_comments, create_poll, load_poll,  # noqa: E402,F401
-                                 load_products, poll_for_result, result_token_for_created_poll,
+                                 has_submitted, load_products, poll_for_result, result_token_for_created_poll,
                                  submission_count)

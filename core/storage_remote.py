@@ -116,6 +116,10 @@ def add_comments(poll_id: str, author: str, votes: list[tuple], *, voter_id=None
     _insert("comments", records)
 
 
+def has_submitted(poll_id: str, voter_id: str) -> bool:
+    return bool(_get("submissions", {"select": "voter_id", "poll_id": f"eq.{poll_id}", "voter_id": f"eq.{voter_id}"}))
+
+
 def submission_count(poll_id: str) -> int:
     r = requests.get(f"{_base()}/submissions", headers=_headers({"Prefer": "count=exact", "Range": "0-0"}),
                      params={"select": "voter_id", "poll_id": f"eq.{poll_id}"}, timeout=TIMEOUT)
