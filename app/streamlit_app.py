@@ -567,12 +567,10 @@ def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
     """The single-product result: outcome card, must-have cards, questions, taste comments."""
     result = st.session_state[rkey]
     bg, fg, label, tagline = theme.OUTCOME_STYLE[result.outcome]
-    budget = (f'<div style="margin-top:.5rem;opacity:.85">{esc(result.budget_note)}</div>'
-              if result.budget_note else "")
     st.markdown(f'<div class="c4m-outcome" style="background:{bg};color:{fg}"><div class="big">{label}</div>'
                 f'<div class="c4m-headline">{esc(result_headline.headline(result))}</div>'
                 f'{votes_bar_html(result.vote_counts)}'
-                f'<div style="margin-top:1rem;opacity:.9">{esc(result.explanation)}</div>{budget}</div>',
+                f'<div style="margin-top:1rem;opacity:.9">{esc(result.explanation)}</div></div>',
                 unsafe_allow_html=True)
     vote_only_note.show(comments)
 
