@@ -12,7 +12,7 @@ from collections import Counter
 
 from . import llm, prompts
 from .evidence import quote_in_text
-from .schemas import Brief, Comment, CommentLink
+from .schemas import Brief, Comment, CommentLink, BUDGET_ID, result_requirements
 
 
 def vote_counts(comments: list[Comment]) -> dict[str, int]:
@@ -26,14 +26,15 @@ def vote_counts(comments: list[Comment]) -> dict[str, int]:
 def link_comments(brief: Brief, comments: list[Comment]) -> list[CommentLink]:
     if not comments:
         return []
-    valid_ids = {m.id for m in brief.must_haves}
+    requirements = result_requirements(brief)
+    valid_ids = {m.id for m in requirements}
     by_id = {c.id: c for c in comments}
 
     free_text = [c for c in comments if c.text.strip()]
     raw = llm.call_json(
         prompts.COMMENT_LINK_SYSTEM,
         prompts.COMMENT_LINK_USER.format(
-            must_haves="\n".join(f"- {m.id}: {m.text}" for m in brief.must_haves),
+            must_haves="\n".join(f"- {m.id}: {m.text}" for m in requirements),
             comments="\n".join(f"- {c.id} (vote: {c.vote}): {c.text}" for c in free_text),
         ),
         task="link_comments",
@@ -52,7 +53,9 @@ def link_comments(brief: Brief, comments: list[Comment]) -> list[CommentLink]:
         for mid in dict.fromkeys(c.requirement_ids):
             if mid in valid_ids:
                 links.append(CommentLink(comment_id=c.id, must_have_id=mid, stance="concern", excerpt=next(m.text for m in brief.must_haves if m.id == mid)))
-        if not c.text.strip() and c.requirement_ids:
+        if c.over_budget and brief.budget is not None:
+            links.append(CommentLink(comment_id=c.id, must_have_id=BUDGET_ID, stance="concern", excerpt="Over budget"))
+        if not c.text.strip() and (c.requirement_ids or c.over_budget):
             continue
         link = proposed.get(c.id)
         if link is None:
