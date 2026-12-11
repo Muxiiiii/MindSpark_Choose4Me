@@ -23,14 +23,25 @@ def _format_must_haves(brief: Brief) -> str:
     return "\n".join(f"- {m.id}: {m.text}" for m in brief.must_haves)
 
 
+def _observable_feature(text: str) -> bool:
+    text = re.sub(r"[\s-]+", " ", text.strip().lower()).rstrip(".?!")
+    return bool(re.fullmatch(
+        r"(?:(?:has|have|with|must have|must include) (?:a |an |the )?)?"
+        r"(?:hood|hooded|long sleeves?|short sleeves?|sleeveless|visible pockets?|pockets?|"
+        r"front pockets?|zipper|zip closure|zip front|button closure|buttons?|"
+        r"crew neck|v neck|round neck|collar|collared)", text))
+
+
 def _visual_allowed(text: str) -> bool:
-    # Conservative: only standalone, subjective style or clearly visible color terms.
+    # Exact standalone phrases only; never allow mixed hidden specifications.
+    if _observable_feature(text):
+        return True
     return bool(re.fullmatch(r"(?:(?:very|simple|minimalist|classic|casual|formal|elegant|chic|stylish|sporty|dressy|cute|modern|vintage|professional|black|white|red|blue|green|pink|purple|brown|beige|grey|gray|yellow|orange|navy)(?:[ -]+|$))+", text.strip().lower()))
 
 
 def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
     raw = llm.call_json(
-        prompts.MUST_HAVE_SYSTEM + """\nWhen visual observations are supplied, subjective style, color, silhouette and visible occasion fit may be assessed using basis="visual", with evidence=null and a specific note explaining the visible features. Never infer hidden material, comfort, performance, price or factual specifications from appearance. For factual requirements use basis="text" and exact evidence. If unsure use not_stated.""",
+        prompts.MUST_HAVE_SYSTEM + """\nWhen visual observations are supplied, subjective style, color and directly observable physical features (e.g. a clearly visible hood, sleeves, pockets, buttons or zipper) may be assessed using basis="visual", evidence=null and a specific note grounded in the observations. A visible hood supports Has a hood, even if the text does not mention it. Do not infer absence from an obscured or incomplete view. Adjustable or detachable features, hidden material, washability, comfort, waterproofing, performance, price and other non-observable specifications require basis="text" and exact evidence. Prefer explicit relevant text over visual impressions. If unsure use not_stated.""",
         prompts.MUST_HAVE_USER.format(
             must_haves=_format_must_haves(brief),
             page_text=product.page_text[:MAX_PAGE_CHARS],
@@ -55,6 +66,9 @@ def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
                                          note="The available information does not confirm this requirement."))
             continue
         if c.basis == "visual" and _visual_allowed(m.text) and product.visual_description and c.note.strip():
+            if _observable_feature(m.text) and c.status == "not_met":
+                # A missing feature may simply be out of view; require text for rejection.
+                c = c.model_copy(update={"status": "not_stated", "note": "The available views do not confirm this feature."})
             results.append(c.model_copy(update={"evidence": None}))
             continue
         if c.basis == "visual":
