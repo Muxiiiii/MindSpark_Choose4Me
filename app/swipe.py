@@ -20,15 +20,19 @@ CSS = """
 .photo-progress span.active { background:white; }
 .slide { flex:0 0 100%; width:100%; min-width:100%; max-width:100%; box-sizing:border-box; display:flex; justify-content:center; background:#f5f4f8; }
 .slide img { width:100%; max-width:100%; height:clamp(120px,25dvh,210px); object-fit:contain; display:block; cursor:zoom-in; }
-.tools { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 15px; }
+.tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 8px; padding:9px 15px; }
 .nav { display:flex; align-items:center; gap:8px; }
-.nav button,.zoom { border:0; background:#F3F0FA; color:#535366; border-radius:999px; min-height:30px; padding:4px 10px; cursor:pointer; font-size:12px; }
-.counter { font-size:12px; color:#6b6b78; }
+.nav { flex-wrap:nowrap; } .nav button,.zoom { white-space:nowrap; border:0; background:#F3F0FA; color:#535366; border-radius:999px; min-height:30px; padding:4px 10px; cursor:pointer; font-size:12px; }
+.counter { font-size:12px; color:#6b6b78; white-space:nowrap; }
 .body { padding:10px 18px 18px; touch-action:pan-y; cursor:grab; user-select:none; } .card { position:relative; } .stamp { position:absolute; top:12px; left:12px; z-index:4; pointer-events:none; border:3px solid currentColor; border-radius:8px; padding:5px 10px; font-size:22px; font-weight:900; background:white; transform:rotate(-10deg); }
 .title { font-weight:800; font-size:18px; letter-spacing:-.025em; line-height:1.2; overflow-wrap:anywhere; }
 .price { font-size:16px; font-weight:800; margin-top:4px; }
 .over { color:#c62828; }
-.budget { font-size:12px; color:#6b6b78; margin-left:6px; }
+.budget { display:block; font-size:12px; font-weight:600; color:#6b6b78; margin-top:2px; white-space:nowrap; }
+.price.unknown { font-size:14px; font-weight:700; color:#6b6b78; }
+.gallery-only .wrap, .gallery-only { padding-left:4px; padding-right:4px; }
+.gallery-only .title { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; }
+.gallery-only .tools { padding:8px 10px; } .gallery-only .body { padding:8px 12px 14px; }
 .details { margin:9px 0 0; font-size:12px; line-height:1.45; }
 .details summary { cursor:pointer; color:#535366; font-weight:600; padding:8px 0; }
 .label { font-weight:750; color:#777383; font-size:10px; letter-spacing:.06em; text-transform:uppercase; margin-top:10px; }
@@ -93,8 +97,9 @@ export default function({data,setTriggerValue,parentElement}) {
     tools.append(nav,button('zoom','View full images',full));card.append(track,tools);wrap.append(dialog);
   }
   if(data.brand)body.append(mk('div','brand',data.brand));
-  body.append(mk('div','title',data.title||'Product'));
-  const price=mk('div','price'+(data.over_budget?' over':''),data.price);
+  const titleEl=mk('div','title',data.title||'Product');titleEl.title=data.title||'';body.append(titleEl);
+  const unknownPrice=!data.price||/unknown/i.test(data.price);
+  const price=mk('div','price'+(data.over_budget?' over':'')+(unknownPrice?' unknown':''),data.price||'Price unknown');
   if(data.budget)price.append(mk('span','budget','Budget '+data.budget));
   body.append(price);
   const details=mk('div','details');
