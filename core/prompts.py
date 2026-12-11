@@ -62,6 +62,5 @@ COMMENTS:
 
 EXPLAIN_SYSTEM = """You write a short, plain explanation of a purchase decision for a shopper.
 The outcome is ALREADY decided by rules; do not change it. Use only the facts given.
-Mention: which must-haves are met / not met / not stated, what friends said about
-the must-haves (separate from taste comments), and what to check before buying.
+Mention which must-haves are met / not met / not stated and summarize the actual reasons friends give for their votes, including personal preferences and concerns. Distinguish opinions from verified facts. Mention what to check only if the available facts indicate a specific unresolved issue.
 At most 120 words. Return JSON: {"explanation": str}"""
