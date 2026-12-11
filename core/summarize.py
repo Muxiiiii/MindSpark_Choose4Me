@@ -2,11 +2,13 @@
 
 The model proposes a title, price and 3-5 highlights; code keeps a highlight only
 if its evidence quote is really on the page, and keeps a price only if that number
-appears on the page. Anything the user typed (name, price) wins over the model.
+appears on the page. For screenshots, a verified current price takes priority over
+manual price; manual price remains the fallback. Other sources retain their priority.
 """
 from __future__ import annotations
 
 import re
+import math
 
 from . import llm, prompts
 from .evidence import quote_in_text
@@ -33,11 +35,11 @@ def summarize(product: Product) -> Product:
             updates["title"] = title.strip()
         if raw.get("brand") and not product.brand:
             updates["brand"] = str(raw["brand"]).strip()
-        if product.price is None and isinstance(raw.get("price"), (int, float)):
-            if _price_on_page(float(raw["price"]), product.page_text):
+        if (product.price is None or product.source == "screenshot") and type(raw.get("price")) in (int, float):
+            if math.isfinite(raw["price"]) and raw["price"] >= 0 and _price_on_page(float(raw["price"]), product.page_text):
                 updates["price"] = float(raw["price"])
                 currency = str(raw.get("currency") or "").strip().upper()
-                updates["currency"] = currency if re.fullmatch(r"[A-Z]{3}", currency) else None
+                updates["currency"] = currency if re.fullmatch(r"[A-Z]{3}", currency) else (product.currency if product.source == "screenshot" else None)
         highlights = []
         for h in raw.get("highlights") or []:
             if isinstance(h, dict) and h.get("text") and quote_in_text(h.get("evidence"), product.page_text):
