@@ -45,7 +45,7 @@ from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noq
 from core import compare, extract, storage, vision
 from core.feedback import vote_counts  # noqa: E402
 from core.pipeline import run_decision, decision_cache_key  # noqa: E402
-from core.schemas import Brief, MustHave  # noqa: E402
+from core.schemas import Brief, MustHave, result_requirements  # noqa: E402
 from core.summarize import summarize, too_thin  # noqa: E402
 
 st.set_page_config(page_title="Choose4Me", page_icon="🛍️", layout="centered")
@@ -569,22 +569,24 @@ def result_detail(brief: Brief, product, comments: list, rkey: str) -> None:
     """The single-product result: outcome card, must-have cards, questions, taste comments."""
     result = st.session_state[rkey]
     bg, fg, label, tagline = theme.OUTCOME_STYLE[result.outcome]
-    budget = (f'<div style="margin-top:.5rem;opacity:.85">{esc(result.budget_note)}</div>'
-              if result.budget_note else "")
     st.markdown(f'<div class="c4m-outcome" style="background:{bg};color:{fg}"><div class="big">{label}</div>'
                 f'<div class="c4m-headline">{esc(result_headline.headline(result))}</div>'
                 f'{votes_bar_html(result.vote_counts)}'
-                f'<div style="margin-top:1rem;opacity:.9">{esc(result.explanation)}</div>{budget}</div>',
+                f'<div style="margin-top:1rem;opacity:.9">{esc(result.explanation)}</div></div>',
                 unsafe_allow_html=True)
     vote_only_note.show(comments)
 
-    if brief.must_haves:
+    if result.checks:
         st.markdown("### Your must-haves")
     by_id = {c.id: c for c in comments}
     cards = []
-    for m in brief.must_haves:
-        check = next(c for c in result.checks if c.must_have_id == m.id)
+    for m in result_requirements(brief):
+        check = next((c for c in result.checks if c.must_have_id == m.id), None)
+        if check is None:
+            continue
         color, icon, clabel = theme.STATUS_STYLE[check.status]
+        if check.basis == "calculated":
+            clabel = {"met": "Within budget", "not_met": "Over budget", "not_stated": "Price not confirmed"}[check.status]
         if check.basis == "visual":
             clabel = {"met": "Likely a match · AI visual assessment", "not_met": "Likely not a match · AI visual assessment", "not_stated": "Unclear from image"}[check.status]
         inner = (f'<div class="c4m-status" style="color:{color}"><span style="background:{color}">{icon}</span>'
