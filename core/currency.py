@@ -1,44 +1,44 @@
-"""Indicative FX estimates from grounded Gemini results, not checkout quotes."""
+"""Daily reference exchange rates, not actual checkout quotes."""
 from datetime import datetime, timezone, date
 from decimal import Decimal, InvalidOperation
 from threading import Lock
+import logging
+import re
 
+import requests
 from . import llm
 
 _cache = {}
 _lock = Lock()
+_ENDPOINT = "https://api.frankfurter.dev/v1/latest"
 
 
 def exchange_rate(base: str, target: str):
-    if llm.mode() != "gemini":
+    # Keep mock mode offline for reproducible tests.
+    if llm.mode() == "mock":
+        return None
+    if not all(re.fullmatch(r"[A-Z]{3}", x) for x in (base, target)):
         return None
     today = datetime.now(timezone.utc).date()
-    key = (today, base, target, llm.model_name())
+    key = (today, base, target)
     with _lock:
         if key in _cache:
             return _cache[key]
-        raw = llm.grounded_exchange_rate(base, target)
-        if not raw or raw.get("base") != base or raw.get("target") != target:
-            return None
         try:
-            rate = Decimal(str(raw["rate"]))
+            response = requests.get(_ENDPOINT, params={"base": base, "symbols": target}, timeout=5)
+            logging.warning("Frankfurter FX: %s/%s HTTP=%s", base, target, response.status_code)
+            response.raise_for_status()
+            raw = response.json()
+            if raw.get("base") != base:
+                return None
+            rate = Decimal(str(raw["rates"][target]))
             observed = date.fromisoformat(raw["date"])
             if not rate.is_finite() or rate <= 0 or not 0 <= (today - observed).days <= 7:
                 return None
-            sources = raw["sources"]
-            # Require grounded citations attached to a segment containing the rate.
-            import re
-            supported = []
-            for source in sources:
-                segment = source.get("segment", "")
-                for token in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", segment):
-                    if Decimal(token) == rate and source.get("uri", "").startswith("https://"):
-                        supported.append(source)
-                        break
-            if not supported:
-                return None
-            result = (rate, observed.isoformat(), supported[0]["uri"])
-        except (ValueError, TypeError, KeyError, InvalidOperation, AttributeError):
+            source = f"{_ENDPOINT}?base={base}&symbols={target}"
+            result = (rate, observed.isoformat(), source)
+        except (requests.RequestException, ValueError, TypeError, KeyError, InvalidOperation, AttributeError) as exc:
+            logging.warning("Frankfurter FX failed: %s", type(exc).__name__)
             return None
         if len(_cache) >= 128:
             _cache.clear()
