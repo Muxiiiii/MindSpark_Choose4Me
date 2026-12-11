@@ -2,7 +2,7 @@
 
 The product's point is that friends often vote on taste while the page may not back what the
 shopper needs. This line says that out loud, e.g.
-"4 of 5 friends say buy it, but 1 of your 3 must-haves isn't on the page."
+"4 of 5 friends say buy it, but 1 of your 3 must-haves is unconfirmed."
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _all(n: int) -> str:
 
 def headline(result: DecisionResult) -> str:
     votes = result.vote_counts
-    total = sum(votes.values())
+    total = sum(votes.get(k, 0) for k in ("support", "against", "not_sure"))
     yes = votes.get("support", 0)
     n = len(result.checks)
     not_met = sum(c.status == "not_met" for c in result.checks)
@@ -25,7 +25,7 @@ def headline(result: DecisionResult) -> str:
         gap = ("your must-have is not met" if n == 1 else
                f"{not_met} of your {n} must-haves {'is' if not_met == 1 else 'are'} not met")
     elif unknown == n:
-        gap = "your must-have isn't on the page" if n == 1 else f"none of your {n} must-haves are on the page"
+        gap = "your must-have isn't on the page" if n == 1 else f"none of your {n} must-haves are confirmed"
     elif unknown:
         gap = ("your must-have isn't on the page" if n == 1 else
                f"{unknown} of your {n} must-haves {'isn' if unknown == 1 else 'aren'}'t on the page")
@@ -34,12 +34,12 @@ def headline(result: DecisionResult) -> str:
 
     if total == 0:
         friends = "No friends have voted yet"
-        return f"{friends}, and {gap}." if gap else f"{friends}. The page backs all {_all(n)}."
+        return f"{friends}, and {gap}." if gap else f"{friends}. {_all(n).capitalize()} are met."
 
     friends = f"{yes} of {total} friends say buy it"
     if gap:
         joiner = "but" if yes * 2 > total else "and"
         return f"{friends}, {joiner} {gap}."
     if yes * 2 > total:
-        return f"{friends}, and the page backs {_all(n)}."
+        return f"{friends}, and the available information supports {_all(n)}."
     return f"Only {friends}, but the page backs {_all(n)}."
