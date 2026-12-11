@@ -133,7 +133,7 @@ def apply_answers(brief: Brief, product: Product, result: DecisionResult,
     checks = [recheck(mh[c.must_have_id], qtext.get(c.must_have_id, ""), answers[c.must_have_id], product)
               if c.must_have_id in mh and answers.get(c.must_have_id, "").strip() else c
               for c in result.checks]
-    return decide(brief, product, checks, result.comment_links, result.vote_counts)
+    return decide(brief, product, checks, result.comment_links, result.vote_counts, result.friend_feedback)
 
 
 # ---------------------------------------------------------------- tidy the "Check before buying" list

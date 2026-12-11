@@ -32,16 +32,43 @@ def _observable_feature(text: str) -> bool:
         r"crew neck|v neck|round neck|collar|collared)", text))
 
 
+# A controlled vocabulary for appearance and styling context, not product performance.
+# Every word must be covered; a style word cannot authorize a hidden specification.
+_STYLE = set("""simple minimalist minimal classic timeless casual formal elegant chic
+stylish sporty dressy cute modern vintage professional sophisticated refined polished
+smart relaxed understated fashionable trendy retro preppy sleek feminine masculine
+neutral monochrome colorful colourful black white red blue green pink purple brown
+beige grey gray yellow orange navy cream burgundy pastel tailored dressy aesthetic
+business office corporate work workplace everyday evening weekend party wedding
+dinner date street streetwear formalwear workwear outfits outfit look looks style
+styles styling appearance design silhouette attire wear clothing clothes fashion
+occasion occasions color colour colors colours tone tones palette""".split())
+_STYLE_CONTEXT = set("""business office corporate work workplace everyday evening weekend
+party wedding dinner date street formalwear workwear occasion occasions outfits outfit
+attire wear clothing clothes""".split())
+_STYLE_FILLER = set("""a an the very fairly quite more less slightly rather somewhat
+has have having with without must should be is that which and or but not too
+for suitable appropriate ideal fits fit matching matches match goes go well
+to in on of my your this can could worn wearing paired pair versatile enough
+like looking look looks able I would want need""".lower().split())
+_STYLE_SIGNAL = _STYLE - _STYLE_CONTEXT - set("style styles styling appearance design silhouette look looks fashion color colour colors colours tone tones palette aesthetic".split())
+
+
 def _visual_allowed(text: str) -> bool:
-    # Exact standalone phrases only; never allow mixed hidden specifications.
     if _observable_feature(text):
         return True
-    return bool(re.fullmatch(r"(?:(?:very|simple|minimalist|classic|casual|formal|elegant|chic|stylish|sporty|dressy|cute|modern|vintage|professional|black|white|red|blue|green|pink|purple|brown|beige|grey|gray|yellow|orange|navy)(?:[ -]+|$))+", text.strip().lower()))
+    words = re.sub(r"[-–—]", " ", text.lower()).strip().rstrip(".?!")
+    if not re.fullmatch(r"[a-z\s,]+", words):
+        return False
+    tokens = set(re.findall(r"[a-z]+", words))
+    if not tokens or not tokens <= (_STYLE | _STYLE_FILLER):
+        return False
+    return bool(tokens & _STYLE_SIGNAL or tokens & _STYLE_CONTEXT)
 
 
 def check_must_haves(brief: Brief, product: Product) -> list[MustHaveCheck]:
     raw = llm.call_json(
-        prompts.MUST_HAVE_SYSTEM + """\nWhen visual observations are supplied, subjective style, color and directly observable physical features (e.g. a clearly visible hood, sleeves, pockets, buttons or zipper) may be assessed using basis="visual", evidence=null and a specific note grounded in the observations. A visible hood supports Has a hood, even if the text does not mention it. Do not infer absence from an obscured or incomplete view. Adjustable or detachable features, hidden material, washability, comfort, waterproofing, performance, price and other non-observable specifications require basis="text" and exact evidence. Prefer explicit relevant text over visual impressions. If unsure use not_stated.""",
+        prompts.MUST_HAVE_SYSTEM + """\nWhen visual observations are supplied, subjective style, color, visual suitability for dress codes or occasions (including complete natural-language descriptions such as an elegant style suitable for business casual outfits), and directly observable physical features (e.g. a clearly visible hood, sleeves, pockets, buttons or zipper) may be assessed using basis="visual", evidence=null and a specific note grounded in the observations. For style or visual occasion fit, actively evaluate the visual observations even when the page never mentions the requested style. A tailored silhouette and restrained design may support a business casual assessment; describe the actual observed features, not just the requested words. A visible hood supports Has a hood, even if the text does not mention it. For mixed requirements containing any non-observable condition, do not mark the whole requirement met on visual evidence alone. Do not infer absence from an obscured or incomplete view. Adjustable or detachable features, hidden material, washability, comfort, waterproofing, performance, price and other non-observable specifications require basis="text" and exact evidence. Prefer explicit relevant text over visual impressions. If unsure use not_stated.""",
         prompts.MUST_HAVE_USER.format(
             must_haves=_format_must_haves(brief),
             page_text=product.page_text[:MAX_PAGE_CHARS],

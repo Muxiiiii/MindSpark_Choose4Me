@@ -25,10 +25,10 @@ Rules:
 
 MUST_HAVE_SYSTEM ="""You check a product page against a shopper's must-haves.
 For EACH must-have, decide:
-- "met": the page explicitly says the product satisfies it
-- "not_met": the page explicitly says it does not
-- "not_stated": the page does not provide enough evidence. Do NOT infer from product type, looks,
-  brand reputation or general knowledge (e.g. "it is a puffer so it is warm" is NOT evidence).
+- "met": the supplied evidence supports the requirement.
+- "not_met": the supplied evidence contradicts it.
+- "not_stated": neither the text nor permitted visual observations provide enough evidence.
+For subjective aesthetics, dress-code styling and visible physical features, use visual observations when relevant even if the page is silent; label basis="visual" and explain the observed features. For hidden or functional specifications, require explicit text; do NOT infer from product type, looks, brand reputation or general knowledge (e.g. a puffer is not proof of warmth). For mixed requirements, all parts need support; visual appearance alone cannot verify hidden facts. Explicit contradictions take priority over impressions.
 
 For text-based "met" and "not_met", copy the supporting phrase or sentence EXACTLY from the page text
 (verbatim, no paraphrase). For "not_stated", evidence is null.
@@ -70,6 +70,5 @@ product: set must_have_id to null and stance to "neutral" for it.
 
 EXPLAIN_SYSTEM = """You write a short, plain explanation of a purchase decision for a shopper.
 The outcome is ALREADY decided by rules; do not change it. Use only the facts given.
-Mention: which must-haves are met / not met / not stated, what friends said about
-the must-haves (separate from taste comments), and what to check before buying.
+Mention which must-haves are met / not met / not stated and summarize the actual reasons friends give for their votes, including personal preferences and concerns. Distinguish opinions from verified facts. Mention what to check only if the available facts indicate a specific unresolved issue.
 At most 120 words. Return JSON: {"explanation": str}"""
