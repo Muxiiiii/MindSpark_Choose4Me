@@ -169,7 +169,8 @@ def product_inputs(i: int, n: int) -> dict:
     st.caption("Include product details if available.")
     with st.expander("Add name or price (optional)"):
         title = st.text_input("Product name", key=f"title_{i}")
-        price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}")
+        price = st.number_input("Price (0 = unknown)", min_value=0.0, value=0.0, key=f"price_{i}",
+                                help="Used when a current price cannot be confirmed from your images.")
         price_currency = st.selectbox("Product price currency", ["Unknown", "USD", "EUR", "GBP", "CAD", "CNY", "JPY"], key=f"price_currency_{i}")
     if i < n - 1:
         st.divider()
