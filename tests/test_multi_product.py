@@ -31,14 +31,10 @@ def test_poll_with_three_products_and_votes(tmp_path, monkeypatch):
     assert storage.load_poll(pid)[1].title == "A"
 
 
-def test_old_single_product_poll_still_loads(tmp_path, monkeypatch):
+def test_unknown_poll_returns_none(tmp_path, monkeypatch):
+    # Polls moved from JSON files to SQLite; an id that is not in the database loads as None.
     monkeypatch.setattr(storage, "POLLS_DIR", tmp_path)
-    (tmp_path / "old.json").write_text(json.dumps({
-        "brief": BRIEF.model_dump(), "product": product("Old").model_dump(),
-        "comments": [{"id": "c1", "author": "Ben", "vote": "support", "text": ""}]}))
-    brief, products, comments = storage.load_products("old")
-    assert [p.title for p in products] == ["Old"]
-    assert comments[0].product_index == 0
+    assert storage.load_products("missing") is None
 
 
 def test_ranking_outcome_then_must_haves_then_votes():

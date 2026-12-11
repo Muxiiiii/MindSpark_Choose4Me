@@ -46,12 +46,12 @@ def test_comment_with_fake_excerpt_becomes_taste(monkeypatch):
 def test_decision_rules():
     brief = Brief(intended_use="x", budget=150,
                   must_haves=[MustHave(id="m1", text="a"), MustHave(id="m2", text="b")])
-    prod = Product(price=100, page_text="")
+    prod = Product(price=100, currency="USD", page_text="")
     met = MustHaveCheck(must_have_id="m1", status="met")
     assert decide(brief, prod, [met, MustHaveCheck(must_have_id="m2", status="met")], [], {}).outcome == "buy"
     assert decide(brief, prod, [met, MustHaveCheck(must_have_id="m2", status="not_stated")], [], {}).outcome == "check_first"
     assert decide(brief, prod, [met, MustHaveCheck(must_have_id="m2", status="not_met")], [], {}).outcome == "do_not_buy_now"
-    over = Product(price=200, page_text="")
+    over = Product(price=200, currency="USD", page_text="")
     assert decide(brief, over, [met, MustHaveCheck(must_have_id="m2", status="met")], [], {}).outcome == "do_not_buy_now"
 
 
