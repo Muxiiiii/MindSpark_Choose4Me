@@ -13,6 +13,7 @@ bear on, and a friend 'concern' on a met must-have is surfaced as a question.
 from __future__ import annotations
 
 import json
+import logging
 
 from decimal import Decimal
 from . import llm, prompts, currency
@@ -40,10 +41,10 @@ def decide(brief: Brief, product: Product, checks: list[MustHaveCheck],
     price_unknown = brief.budget is not None and product.price is None
 
     if converted is not None:
-        comparison = "over budget" if over_budget else "within budget"
-        budget_note = (f"Estimated {converted:,.2f} {brief.currency} from {product.price:,.2f} {product.currency} "
-                       f"({comparison}; rate {fx[0]} as of {fx[1]}). Actual checkout rates and fees may vary. "
-                       f"Source: {fx[2]}")
+        logging.info("FX estimate: %s/%s rate=%s date=%s source=%s",
+                     product.currency, brief.currency, fx[0], fx[1], fx[2])
+        budget_note = (f"Estimated price: {converted:,.2f} {brief.currency} "
+                       f"({product.price:,.2f} {product.currency}). Exchange rates and checkout fees may vary.")
     elif over_budget:
         budget_note = f"Price {product.price} is over your budget of {brief.budget} {brief.currency}."
     elif currency_mismatch:
@@ -95,9 +96,8 @@ def explain(brief: Brief, result: DecisionResult) -> str:
         "friend_comments_on_must_haves": [l.model_dump() for l in result.comment_links if l.must_have_id],
         "taste_comment_count": sum(1 for l in result.comment_links if not l.must_have_id),
         "votes": result.vote_counts,
-        "budget_note": result.budget_note,
     }
-    raw = llm.call_json(prompts.EXPLAIN_SYSTEM + " Distinguish visual assessments from verified facts. With no criteria, do not claim the product meets the shopper’s needs.", json.dumps(facts, ensure_ascii=False), task="explain")
+    raw = llm.call_json(prompts.EXPLAIN_SYSTEM + " Distinguish visual assessments from verified facts. With no criteria, do not claim the product meets the shopper’s needs. Keep the explanation concise (one or two sentences). Do not repeat the outcome label, exchange rates, original currency prices, dates, source URLs, or checkout fee caveats. For budget, state only whether it fits or exceeds the budget, or whether the price is unconfirmed. Do not suggest waiting for a favorable exchange rate.", json.dumps(facts, ensure_ascii=False), task="explain")
     if raw and isinstance(raw.get("explanation"), str):
         return raw["explanation"]
     # Template fallback (mock mode or model failure).
