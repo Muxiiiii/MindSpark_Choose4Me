@@ -111,3 +111,15 @@ def test_style_does_not_bypass_hidden_requirements(monkeypatch):
         "checks": [{"must_have_id": str(i), "status": "met", "basis": "visual",
                     "note": "Looks right."} for i in range(len(requirements))]})
     assert all(c.status == "not_stated" for c in check_musthaves.check_must_haves(brief, product))
+
+
+def test_has_submitted_tracks_one_vote_per_voter(tmp_path, monkeypatch):
+    from core import storage
+    from core.schemas import Brief, Product
+    monkeypatch.setattr(storage, "POLLS_DIR", tmp_path)
+    pid = storage.create_poll(Brief(intended_use="x"), Product(title="A"))
+    assert not storage.has_submitted(pid, "browser-1")
+    storage.add_comments(pid, "Ann", [(0, "support", "")], voter_id="browser-1")
+    storage.add_comments(pid, "Ann again", [(0, "against", "")], voter_id="browser-1")
+    assert storage.has_submitted(pid, "browser-1") and not storage.has_submitted(pid, "browser-2")
+    assert storage.submission_count(pid) == 1

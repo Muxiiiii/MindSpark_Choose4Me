@@ -42,6 +42,7 @@ import vote_only_note  # noqa: E402
 from swipe import swipe_card
 from clipboard_images import image_picker, saved_images  # noqa: E402
 from share_qr import qr_png  # noqa: E402
+from voter import browser_voter_id  # noqa: E402
 from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noqa: E402
 
 from core import compare, extract, storage, vision
@@ -295,7 +296,7 @@ def vote_entry(index, vote, reasons, text):
 
 def voter_id(poll_id):
     import secrets
-    return st.session_state.setdefault(f"voter_id_{poll_id}", secrets.token_urlsafe(24))
+    return st.session_state.get("_browser_voter_id") or st.session_state.setdefault(f"voter_id_{poll_id}", secrets.token_urlsafe(24))
 
 
 def comment_text(c, brief=None):
@@ -353,6 +354,15 @@ def friend_view(poll_id: str) -> None:
         st.error("Poll not found.")
         return
     brief, products, comments = loaded
+    vid = browser_voter_id()
+    if vid is None:  # first run: the browser id arrives on the next rerun
+        return
+    if not st.session_state.get(f"sent_{poll_id}") and storage.has_submitted(poll_id, vid):
+        st.markdown(f'<div class="c4m-outcome" style="background:{LIME};color:{INK}">'
+                    '<div class="big">You already voted</div>'
+                    '<div>Thanks! Each person votes once. Your friend will see your vote.</div></div>',
+                    unsafe_allow_html=True)
+        return
     if len(products) > 1:
         friend_multi_view(poll_id, brief, products)
         return

@@ -116,6 +116,12 @@ def add_comments(poll_id: str, author: str, votes: list[tuple], *, voter_id=None
         conn.executemany("INSERT INTO comments(poll_id, payload) VALUES (?, ?)", records)
 
 
+def has_submitted(poll_id: str, voter_id: str) -> bool:
+    with _db() as conn:
+        return conn.execute("SELECT 1 FROM submissions WHERE poll_id=? AND voter_id=?",
+                            (poll_id, voter_id)).fetchone() is not None
+
+
 def submission_count(poll_id: str) -> int:
     with _db() as conn:
         return conn.execute("SELECT COUNT(*) FROM submissions WHERE poll_id=?", (poll_id,)).fetchone()[0]
