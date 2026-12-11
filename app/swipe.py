@@ -138,7 +138,7 @@ export default function({data,setTriggerValue,parentElement}) {
       if(!gesture.locked){
         if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){reset();return;}
         if(Math.abs(dx)<8||Math.abs(dx)<1.2*Math.abs(dy))return;
-        gesture.locked=true;stack.setPointerCapture(e.pointerId);card.style.transition='none';
+        gesture.locked=true;try{stack.setPointerCapture(e.pointerId);}catch(_){}card.style.transition='none';
       }
       card.style.transform='translateX('+dx+'px) rotate('+Math.max(-12,Math.min(12,dx/15))+'deg)';
       if(Math.abs(dx)>18)mark(dx>0?'support':'against');else stamp.hidden=true;
@@ -151,7 +151,8 @@ export default function({data,setTriggerValue,parentElement}) {
       if(gesture.locked&&enough&&Math.abs(dx)>1.2*Math.abs(dy)){gesture=null;vote(dx>0?'support':'against');}else reset();
     });
     stack.addEventListener('pointercancel',reset);
-    stack.addEventListener('lostpointercapture',()=>{if(gesture)reset();});
+    // Touch browsers can drop the capture right after we take it; keep a locked swipe alive (pointercancel still resets).
+    stack.addEventListener('lostpointercapture',()=>{if(gesture&&!gesture.locked)reset();});
     stack.addEventListener('pointerleave',()=>{if(gesture&&!gesture.locked)reset();});
 
   }
