@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import json
 
-from . import llm, prompts
+from decimal import Decimal
+from . import llm, prompts, currency
 from .schemas import Brief, CommentLink, DecisionResult, MustHaveCheck, Product
 
 
@@ -26,11 +27,23 @@ def decide(brief: Brief, product: Product, checks: list[MustHaveCheck],
 
     currency_mismatch = (brief.budget is not None and product.price is not None
                          and (not product.currency or product.currency.upper() != brief.currency.upper()))
+    converted = None
+    fx = None
+    if currency_mismatch and product.currency:
+        fx = currency.exchange_rate(product.currency.upper(), brief.currency.upper())
+        if fx:
+            converted = Decimal(str(product.price)) * fx[0]
+            currency_mismatch = False
     over_budget = (not currency_mismatch and brief.budget is not None and product.price is not None
-                   and product.price > brief.budget)
+                   and (converted if converted is not None else Decimal(str(product.price))) > Decimal(str(brief.budget)))
     price_unknown = brief.budget is not None and product.price is None
 
-    if over_budget:
+    if converted is not None:
+        comparison = "over budget" if over_budget else "within budget"
+        budget_note = (f"Estimated {converted:,.2f} {brief.currency} from {product.price:,.2f} {product.currency} "
+                       f"({comparison}; rate {fx[0]} as of {fx[1]}). Actual checkout rates and fees may vary. "
+                       f"Source: {fx[2]}")
+    elif over_budget:
         budget_note = f"Price {product.price} is over your budget of {brief.budget} {brief.currency}."
     elif currency_mismatch:
         budget_note = "Product price and budget currencies differ or are unknown. Confirm the converted price before buying."
