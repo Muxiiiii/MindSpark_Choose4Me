@@ -457,9 +457,10 @@ def friend_multi_view(poll_id: str, brief: Brief, products: list) -> None:
 
 # ---------------------------------------------------------------- shopper: result
 def votes_bar_html(counts: dict) -> str:
-    total = sum(counts.get(k, 0) for k in ("support", "against", "not_sure")) or 1
-    segs = "".join(f'<div style="width:{100 * counts.get(k, 0) / total}%;background:{VOTE_STYLE[k][0]}"></div>'
-                   for k in ("support", "not_sure", "against"))
+    total = sum(counts.get(k, 0) for k in ("support", "against", "not_sure", "preference")) or 1
+    colors = {k: VOTE_STYLE[k][0] for k in VOTE_STYLE} | {"preference": BLUE}
+    segs = "".join(f'<div style="width:{100 * counts.get(k, 0) / total}%;background:{colors[k]}"></div>'
+                   for k in ("preference", "support", "not_sure", "against"))
     return (f'<div class="c4m-votebox"><div class="c4m-votes">{segs}</div>'
             f'<div style="font-size:.85rem;color:#6B6B78">♥ {counts.get("support", 0)} buy it · '
             f'? {counts.get("not_sure", 0)} not sure · ✕ {counts.get("against", 0)} not now · ★ {counts.get("preference", 0)} favorite</div></div>')
@@ -532,7 +533,8 @@ def result_multi_view(poll_id: str, brief: Brief, products: list, comments: list
         try:
             with st.spinner("Checking each product against your must-haves…"):
                 for i, product in enumerate(products):
-                    st.session_state[keys[i]] = run_decision(brief, product, per[i], cache=st.session_state.setdefault("decision_stages", {}))
+                    st.session_state[keys[i]] = run_decision(brief, product, per[i], cache=st.session_state.setdefault("decision_stages", {}),
+                                                             other_products=[p for j, p in enumerate(products) if j != i])
         except Exception:
             st.error("Analysis could not be completed. Please try again.")
             return

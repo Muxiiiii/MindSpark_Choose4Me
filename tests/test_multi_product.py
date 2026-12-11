@@ -56,3 +56,29 @@ def test_best_fit_sentence():
         "It meets every must-have. 2 of 4 friends said buy it.")
     none = [result("do_not_buy_now", ["not_met", "met"]), result("do_not_buy_now", ["met", "not_met"])]
     assert compare.best_fit(products, none).startswith("None of them fits yet")
+
+
+def test_comment_about_other_option_is_not_evidence_for_this_one():
+    from core.feedback import about_other_product, link_comments
+    from core.schemas import Brief, Comment, MustHave, Product
+    owala = Product(title="FreeSip Stainless Steel Insulated Bottle", brand="Owala")
+    stanley = Product(title="Stanley 40 oz. Quencher H2.0 FlowState Tumbler", brand="Stanley")
+    assert about_other_product("My Stanley leaked in my bag and soaked my laptop.", owala, [stanley])
+    assert not about_other_product("The Owala colors are so cute.", owala, [stanley])
+    assert not about_other_product("Better than the Stanley, the Owala never leaks.", owala, [stanley])
+    assert not about_other_product("My Stanley leaked.", owala, [])  # single-product poll: unchanged
+
+    brief = Brief(intended_use="class", must_haves=[MustHave(id="m1", text="Leak-proof")])
+    c = Comment(id="c1", vote="preference", text="My Stanley leaked in my bag and soaked my laptop.")
+    links = link_comments(brief, [c], owala, [stanley])
+    assert links[0].must_have_id is None
+
+
+def test_favorites_count_in_headline_and_bar():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+    from result_headline import headline
+    from core.schemas import DecisionResult
+    r = DecisionResult(outcome="check_first", checks=[], comment_links=[], vote_counts={"support": 0, "against": 0, "not_sure": 0, "preference": 3}, explanation="")
+    assert headline(r).startswith("3 friends picked this as their favorite")

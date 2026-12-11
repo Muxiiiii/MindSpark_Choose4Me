@@ -32,6 +32,12 @@ def headline(result: DecisionResult) -> str:
     else:
         gap = ""
 
+    picks = votes.get("preference", 0)
+    if total == 0 and picks:
+        friends = f"{picks} friend{'s' if picks != 1 else ''} picked this as their favorite"
+        if not n:
+            return f"{friends}."
+        return f"{friends}, but {gap}." if gap else f"{friends}, and the page backs {_all(n)}."
     if total == 0:
         friends = "No friends have voted yet"
         return f"{friends}, and {gap}." if gap else f"{friends}. {_all(n).capitalize()} are met."

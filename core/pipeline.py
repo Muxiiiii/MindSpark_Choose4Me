@@ -39,13 +39,15 @@ def _cached(cache, key, compute, valid=lambda value: True):
 
 
 def run_decision(brief: Brief, product: Product, comments: list[Comment],
-                 *, cache: dict | None = None) -> DecisionResult:
+                 *, cache: dict | None = None, other_products: list[Product] | tuple = ()) -> DecisionResult:
     requirements = [m.model_dump() for m in brief.must_haves]
     check_key = _key("checks", requirements, product.page_text, product.visual_description, brief.intended_use)
     checks = _cached(cache, check_key, lambda: check_must_haves(brief, product) if requirements else [],
                      lambda rows: all(c.note != "no model answer for this must-have" for c in rows))
-    links = _cached(cache, _key("links", requirements, brief.budget, brief.currency, [c.model_dump() for c in comments]),
-                    lambda: link_comments(brief, comments))
+    others = list(other_products)
+    names = [[p.brand, p.title] for p in [product, *others]] if others else []
+    links = _cached(cache, _key("links", requirements, brief.budget, brief.currency, [c.model_dump() for c in comments], names),
+                    lambda: link_comments(brief, comments, product if others else None, others))
     votes = vote_counts(comments)
     fx_needed = brief.budget is not None and product.price is not None and product.currency and product.currency.upper() != brief.currency.upper()
     # Re-evaluate FX decisions rather than caching a failed lookup in the stage cache.
