@@ -2,8 +2,9 @@
 
     streamlit run app/streamlit_app.py
 
-Three views, switched by URL query params:
+Views, switched by URL query params:
   (default)     shopper: write the brief, add the product, create a poll
+  ?preview=<id> read-only friend preview
   ?poll=<id>    friend: swipe the product card to vote, then say why
   ?result=<private token>  shopper: must-have check, comments grouped by must-have, outcome
 """
@@ -233,7 +234,7 @@ def poll_created_view(poll_id: str) -> None:
         st.markdown("#### Send this link to friends")
         st.caption("Copy it (button on the right) and paste it in your group chat.")
         st.code(poll_url, language=None)
-        st.link_button("Preview what friends see", poll_url, use_container_width=True)
+        st.link_button("Preview what friends see", f"{base_url()}?preview={poll_id}", use_container_width=True)
     st.markdown("#### Your results link (just for you)")
     st.caption("Bookmark it to come back later.")
     st.code(result_url, language=None)
@@ -284,6 +285,50 @@ def comment_text(c, brief=None):
     labels = {m.id: m.text for m in brief.must_haves} if brief else {}
     return "; ".join([*(labels.get(x, x) for x in c.requirement_ids),
                       *(["Over budget"] if c.over_budget else []), c.text]).strip("; ")
+
+
+def friend_preview_view(poll_id: str) -> None:
+    """Read-only mock of the friend page. Never enters the submission flow."""
+    loaded = storage.load_products(poll_id, include_comments=False)
+    if not loaded:
+        st.error("Poll not found.")
+        return
+    brief, products, _ = loaded
+    st.info("Preview only · Voting is disabled. No votes will be recorded.")
+    name = esc(brief.shopper_name) or "your friend"
+    if len(products) == 1:
+        st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Should {name} buy this?</div>', unsafe_allow_html=True)
+        swipe_card({**card_data(brief, products[0]), "preview_only": True}, key=f"preview_card_{poll_id}")
+        if products[0].url:
+            st.caption(f"[Open the product page]({products[0].url})")
+        return
+    st.markdown(f'<div class="c4m-hero" style="font-size:2rem">Which one should {name} buy?</div>', unsafe_allow_html=True)
+    mode = st.segmented_control("Vote by", ["Pick one", "Swipe"], default="Pick one",
+                                key=f"preview_mode_{poll_id}", label_visibility="collapsed") or "Pick one"
+    if mode == "Pick one":
+        st.caption("Tap the one you'd buy.")
+        n = len(products)
+        rows = {4: [2, 2], 5: [3, 2]}.get(n, [n])
+        start = 0
+        for r, size in enumerate(rows):
+            with st.container(key=f"preview_row_{r}", horizontal=True, horizontal_alignment="center", gap="small"):
+                for i in range(start, start + size):
+                    product = products[i]
+                    with st.container(key=f"preview_pickcard_{i}"):
+                        swipe_card({**card_data(brief, product), "gallery_only": True, "preview_only": True},
+                                   key=f"preview_gallery_{poll_id}_{i}")
+                        st.button(f"Pick {compare.short_name(product, i)}", key=f"preview_pick_{i}", disabled=True)
+                        if product.url:
+                            st.caption(f"[Open the product page]({product.url})")
+            start += size
+        st.button("None of these", disabled=True, use_container_width=True, key="preview_none")
+    else:
+        i = st.selectbox("Preview product", range(len(products)),
+                         format_func=lambda j: f"{j + 1} of {len(products)} · {compare.short_name(products[j], j)}",
+                         key=f"preview_product_{poll_id}")
+        swipe_card({**card_data(brief, products[i]), "preview_only": True}, key=f"preview_swipe_{poll_id}_{i}")
+        if products[i].url:
+            st.caption(f"[Open the product page]({products[i].url})")
 
 
 def friend_view(poll_id: str) -> None:
@@ -675,7 +720,9 @@ def login_view() -> None:
 
 
 params = st.query_params
-if "poll" in params:
+if "preview" in params:
+    friend_preview_view(params["preview"])
+elif "poll" in params:
     friend_view(params["poll"])
 elif "result" in params:
     result_view(params["result"])
