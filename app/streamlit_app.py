@@ -44,6 +44,7 @@ from theme import BLUE, CARD_COLORS, INK, LIME, ORANGE, PINK, PURPLE, esc  # noq
 
 from core import compare, extract, storage, vision
 from core.feedback import vote_counts  # noqa: E402
+from core.must_have_text import split_must_haves  # noqa: E402
 from core.pipeline import run_decision, decision_cache_key  # noqa: E402
 from core.schemas import Brief, MustHave, result_requirements  # noqa: E402
 from core.summarize import summarize, too_thin  # noqa: E402
@@ -97,7 +98,7 @@ def shopper_view() -> None:
         c1, c2 = st.columns([2, 1])
         budget = c1.number_input("Budget", min_value=0.0, value=0.0, step=10.0, help="Leave at 0 for no budget.")
         currency = c2.selectbox("Currency", ["USD", "EUR", "GBP", "CAD", "CNY", "JPY"])
-        mh_text = st.text_area("Must-haves (optional), one per line or comma-separated",
+        mh_text = st.text_area("Must-haves (optional), one per line or separated by commas, semicolons or periods",
                                placeholder="e.g.\nkeeps me warm below freezing\nhas a hood")
         with st.expander("More context (optional)"):
             owned = st.text_input("Similar things you already own",
@@ -121,7 +122,7 @@ def shopper_view() -> None:
         return
     st.session_state.pop("pending_poll", None)
 
-    must_haves = [MustHave(id=f"m{i + 1}", text=t.strip()) for i, t in enumerate(re.split(r"\n+|(?<!\d)[,，]|[,，](?!\d)", mh_text)) if t.strip()]
+    must_haves = [MustHave(id=f"m{i + 1}", text=t) for i, t in enumerate(split_must_haves(mh_text))]
     who = st.session_state.get("demo_user", "")
     brief = Brief(intended_use=use, budget=budget or None, currency=currency, must_haves=must_haves,
                   owned_items=owned, main_uncertainty=uncertainty,
