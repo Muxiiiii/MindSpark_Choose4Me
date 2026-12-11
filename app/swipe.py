@@ -106,12 +106,12 @@ export default function({data,setTriggerValue,parentElement}) {
   let done=false;
   const stamp=mk('div','stamp');stamp.hidden=true;card.append(stamp);
   const mark=value=>{stamp.hidden=false;stamp.textContent=value==='support'?'BUY IT':value==='against'?'NOT NOW':'NOT SURE';stamp.style.color=value==='support'?'#398a28':value==='against'?'#c84c24':'#7050ae';};
-  const vote=(value)=>{if(done)return;done=true;votes.querySelectorAll('button').forEach(b=>b.disabled=true);mark(value);
+  const vote=(value)=>{if(done||data.preview_only)return;done=true;votes.querySelectorAll('button').forEach(b=>b.disabled=true);mark(value);
     card.style.transition='transform .2s ease, opacity .2s';card.style.transform=value==='support'?'translateX(110%) rotate(12deg)':value==='against'?'translateX(-110%) rotate(-12deg)':'translateY(30px)';card.style.opacity='0';setTimeout(()=>setTriggerValue('vote',value),200);};
   if(!data.gallery_only){
-    [['against','✕','Not now','#F26A3D'],['not_sure','?','Not sure','#CDB4F6'],['support','♥','Buy it','#E3F36B']].forEach(([v,symbol,label,color])=>{const col=mk('div','vote-col'+(v==='not_sure'?' middle':''));const b=button('vote',symbol,()=>vote(v));b.setAttribute('aria-label',label);b.style.background=color;if(v==='against')b.style.color='white';col.append(b,mk('div','vote-label',label));votes.append(col);});
+    [['against','✕','Not now','#F26A3D'],['not_sure','?','Not sure','#CDB4F6'],['support','♥','Buy it','#E3F36B']].forEach(([v,symbol,label,color])=>{const col=mk('div','vote-col'+(v==='not_sure'?' middle':''));const b=button('vote',symbol,()=>vote(v));b.setAttribute('aria-label',label);b.disabled=Boolean(data.preview_only);b.style.background=color;if(v==='against')b.style.color='white';col.append(b,mk('div','vote-label',label));votes.append(col);});
   }
-  if(!data.gallery_only){
+  if(!data.gallery_only && !data.preview_only){
     // Vote from the card except the multi-image carousel and interactive controls.
     // Native vertical scrolling remains enabled; canceled gestures never vote.
     const hint=mk('div','counter','← Swipe to vote →');hint.style.cssText='text-align:center;padding:5px 0 9px;color:#6b6b78';body.prepend(hint);
