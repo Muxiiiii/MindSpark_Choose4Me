@@ -204,3 +204,64 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 detail = str(detail).replace(key, "[redacted]")[:600]
                 raise RuntimeError(f"Gemini request failed ({type(e).__name__}): {detail}") from None
     raise RuntimeError("AI request failed. Please try again.")
+
+
+def grounded_exchange_rate(base: str, target: str) -> dict | None:
+    """Fetch a grounded indicative FX rate; never send shopper data."""
+    import re
+    import requests
+    if mode() != "gemini" or not all(re.fullmatch(r"[A-Z]{3}", x) for x in (base, target)):
+        return None
+    settings = _settings.get()
+    key = (settings[1] if settings else "") or env_key("gemini")
+    model = model_name().removeprefix("models/")
+    if not key or not re.fullmatch(r"[A-Za-z0-9_.-]+", model):
+        return None
+    today = datetime.now(timezone.utc).date().isoformat()
+    prompt = (f"Use Google Search to find the latest published indicative exchange rate "
+              f"for 1 {base} in {target} as of {today}. Prefer central banks or established "
+              f"financial data providers. Return a plain JSON object with keys base, target, "
+              f"rate (number), date (YYYY-MM-DD of observed rate). If no reliable dated rate "
+              f"is found, return null. Do not estimate from memory.")
+    try:
+        _reserve_call()
+        response = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            headers={"x-goog-api-key": key}, timeout=25,
+            json={"contents": [{"parts": [{"text": prompt}]}],
+                  "tools": [{"google_search": {}}],
+                  "generationConfig": {"temperature": 0}})
+        logging.warning("Gemini FX response: HTTP=%s", response.status_code)
+        if response.status_code != 200:
+            return None
+        body = response.json()
+        usage = body.get("usageMetadata", {})
+        _log({"task": "exchange_rate", "provider": "gemini", "model": model,
+              "prompt_tokens": usage.get("promptTokenCount"),
+              "completion_tokens": usage.get("candidatesTokenCount"),
+              "thinking_tokens": usage.get("thoughtsTokenCount"),
+              "total_tokens": usage.get("totalTokenCount")})
+        candidate = body["candidates"][0]
+        metadata = candidate.get("groundingMetadata", {})
+        if not metadata.get("groundingSupports"):
+            return None
+        chunks = metadata.get("groundingChunks", [])
+        sources = []
+        for support in metadata["groundingSupports"]:
+            segment = support.get("segment", {}).get("text", "")
+            for idx in support.get("groundingChunkIndices", []):
+                if isinstance(idx, int) and 0 <= idx < len(chunks):
+                    web = chunks[idx].get("web", {})
+                    if web.get("uri", "").startswith("https://"):
+                        sources.append({"title": web.get("title", ""), "uri": web["uri"], "segment": segment})
+        if not sources:
+            return None
+        content = "".join(p.get("text", "") for p in candidate["content"]["parts"] if not p.get("thought"))
+        match = re.search(r"\{[^{}]*\}", content)
+        result = json.loads(match.group()) if match else None
+        if not isinstance(result, dict):
+            return None
+        result["sources"] = sources
+        return result
+    except (requests.RequestException, RuntimeError, ValueError, TypeError, KeyError, IndexError, OSError):
+        return None

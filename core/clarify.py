@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from . import llm
 from .decide import decide
 from .evidence import quote_in_text
-from .schemas import Brief, DecisionResult, MustHave, MustHaveCheck, Product
+from .schemas import Brief, DecisionResult, MustHave, MustHaveCheck, Product, BUDGET_ID
 
 PROMPT_VERSION = "clarify-v0.1"
 
@@ -79,7 +79,7 @@ def default_question(text: str, kind: str) -> str:
 
 def make_questions(brief: Brief, result: DecisionResult) -> list[FocusedQuestion]:
     """One FocusedQuestion per not_stated must-have."""
-    open_ids = [c.must_have_id for c in result.checks if c.status == "not_stated"]
+    open_ids = [c.must_have_id for c in result.checks if c.status == "not_stated" and c.must_have_id != BUDGET_ID]
     if not open_ids:
         return []
     text = {m.id: m.text for m in brief.must_haves}
@@ -131,7 +131,7 @@ def apply_answers(brief: Brief, product: Product, result: DecisionResult,
     mh = {m.id: m for m in brief.must_haves}
     qtext = {q.must_have_id: q.question for q in questions}
     checks = [recheck(mh[c.must_have_id], qtext.get(c.must_have_id, ""), answers[c.must_have_id], product)
-              if answers.get(c.must_have_id, "").strip() else c
+              if c.must_have_id in mh and answers.get(c.must_have_id, "").strip() else c
               for c in result.checks]
     return decide(brief, product, checks, result.comment_links, result.vote_counts)
 

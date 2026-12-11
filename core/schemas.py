@@ -40,6 +40,14 @@ class Brief(BaseModel):
     shopper_name: str = ""  # shown to friends: "Should <name> buy this?"
 
 
+BUDGET_ID = "__budget__"
+
+
+def result_requirements(brief: Brief) -> list[MustHave]:
+    return ([*brief.must_haves, MustHave(id=BUDGET_ID, text=f"Within budget ({brief.budget:,.2f} {brief.currency})")]
+            if brief.budget is not None else list(brief.must_haves))
+
+
 class Product(BaseModel):
     url: Optional[str] = None
     title: Optional[str] = None
@@ -61,7 +69,7 @@ class MustHaveCheck(BaseModel):
     must_have_id: str
     status: MustHaveStatus
     evidence: Optional[str] = None  # exact quote from product.page_text
-    basis: Literal["text", "visual"] = "text"
+    basis: Literal["text", "visual", "calculated"] = "text"
     note: str = ""  # short explanation, or why evidence was rejected
 
 

@@ -61,3 +61,30 @@ def test_visual_cannot_verify_washing(monkeypatch):
     monkeypatch.setattr(check_musthaves.llm, "call_json", lambda *a, **k: {
         "checks": [{"must_have_id": "m1", "status": "met", "basis": "visual", "note": "Looks washable"}]})
     assert check_musthaves.check_must_haves(brief, product)[0].status != "met"
+
+
+def test_observable_hood_from_photo(monkeypatch):
+    brief = Brief(intended_use="test", must_haves=[MustHave(id="m1", text="Has a hood")])
+    product = Product(visual_description="A jacket with a clearly visible hood.")
+    monkeypatch.setattr(check_musthaves.llm, "call_json", lambda *a, **k: {
+        "checks": [{"must_have_id": "m1", "status": "met", "basis": "visual", "note": "A hood is clearly visible."}]})
+    check = check_musthaves.check_must_haves(brief, product)[0]
+    assert check.status == "met"
+    assert check.basis == "visual"
+
+
+def test_hidden_or_mixed_features_still_require_text(monkeypatch):
+    requirements = ["Adjustable hood", "Has a hood and is waterproof", "Machine washable", "100% cotton", "Waterproof"]
+    brief = Brief(intended_use="test", must_haves=[MustHave(id=str(i), text=t) for i,t in enumerate(requirements)])
+    product = Product(visual_description="A jacket with a hood.")
+    monkeypatch.setattr(check_musthaves.llm, "call_json", lambda *a, **k: {
+        "checks": [{"must_have_id": str(i), "status": "met", "basis": "visual", "note": "Looks right."} for i in range(len(requirements))]})
+    assert all(c.status == "not_stated" for c in check_musthaves.check_must_haves(brief, product))
+
+
+def test_unseen_hood_is_not_proof_of_absence(monkeypatch):
+    brief = Brief(intended_use="test", must_haves=[MustHave(id="m1", text="Has a hood")])
+    product = Product(visual_description="Front view only.")
+    monkeypatch.setattr(check_musthaves.llm, "call_json", lambda *a, **k: {
+        "checks": [{"must_have_id": "m1", "status": "not_met", "basis": "visual", "note": "No hood seen."}]})
+    assert check_musthaves.check_must_haves(brief, product)[0].status == "not_stated"

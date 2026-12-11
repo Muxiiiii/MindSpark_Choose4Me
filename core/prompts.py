@@ -27,14 +27,14 @@ MUST_HAVE_SYSTEM ="""You check a product page against a shopper's must-haves.
 For EACH must-have, decide:
 - "met": the page explicitly says the product satisfies it
 - "not_met": the page explicitly says it does not
-- "not_stated": the page does not say. Do NOT infer from product type, looks,
+- "not_stated": the page does not provide enough evidence. Do NOT infer from product type, looks,
   brand reputation or general knowledge (e.g. "it is a puffer so it is warm" is NOT evidence).
 
-For "met" and "not_met", copy the supporting sentence EXACTLY from the page text
+For text-based "met" and "not_met", copy the supporting phrase or sentence EXACTLY from the page text
 (verbatim, no paraphrase). For "not_stated", evidence is null.
 
 Return JSON: {"checks": [{"must_have_id": str, "status": "met"|"not_met"|"not_stated",
-"evidence": str|null, "note": str}]}"""
+"evidence": str|null, "basis": "text"|"visual", "note": str}]}"""
 
 MUST_HAVE_USER = """MUST-HAVES:
 {must_haves}
