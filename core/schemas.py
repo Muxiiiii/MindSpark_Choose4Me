@@ -100,3 +100,4 @@ class DecisionResult(BaseModel):
     questions: list[str] = Field(default_factory=list)  # focused questions for the user
     explanation: str = ""
     budget_note: str = ""
+    friend_feedback: list[Comment] = Field(default_factory=list)
