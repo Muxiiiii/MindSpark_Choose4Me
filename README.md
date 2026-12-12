@@ -94,6 +94,7 @@ LLM_MODE=mock pytest -q
 - Product cards with image progress indicators, tap navigation, zoom, visible requirements, colored tags, and red price when over budget.
 - Log in / Sign up screen, or guest mode. A preview: any password works and no account is stored; the
   name (or the part of the email before @) is what friends see
+- Persistent polls: when `SUPABASE_URL` and `SUPABASE_KEY` are set in Secrets, polls, votes and private results links are stored in Supabase and survive app reboots and redeploys (`core/storage_remote.py`). Without them (e.g. local runs), polls stay in a local SQLite file.
 - 1-5 products per poll, set with the − / + control next to "Number of products"
 - Friend voting: whole-card left/right swipes, three round vote buttons, optional negative-reason selections and comments; Pick one or Swipe for multiple products.
 - Votes and comments are visible before Analyze; repeated analysis stages are cached to reduce API calls.
@@ -145,11 +146,13 @@ core/llm.py              the only file that calls the model API (Gemini, OpenAI 
 app/ai_settings.py       Server-managed AI configuration
 core/prompts.py          all prompts (versioned)
 core/evidence.py         deterministic quote checks
-core/storage.py          file-based poll storage (one or several products per poll)
+core/storage.py          poll storage (local SQLite; switches to Supabase when configured)
+core/storage_remote.py   Supabase poll storage, used on Streamlit Cloud
 core/compare.py          multi-product polls: ranking, ruled-out products, best fit
 core/vote_only.py        friends who voted without a reason
 data/scenarios/          scenario files (brief + page + comments)
 data/pages/              saved product page snapshots
+docs/supabase_setup.sql  one-time table setup for Supabase
 eval/                    eval set, labels, baseline and results
 scripts/                 command-line tools
 tests/                   unit tests (run without a key)
