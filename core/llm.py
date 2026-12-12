@@ -144,6 +144,27 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
         config = {"temperature": 0, "responseMimeType": "application/json"}
         if schema:
             config["responseSchema"] = schema
+        if task == "check_must_haves" and not schema:
+            config["responseSchema"] = {
+                "type": "OBJECT",
+                "properties": {"checks": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "must_have_id": {"type": "STRING"},
+                            "requirement_type": {"type": "STRING", "enum": ["subjective", "observable", "factual", "mixed", "unknown"]},
+                            "status": {"type": "STRING", "enum": ["met", "not_met", "not_stated"]},
+                            "basis": {"type": "STRING", "enum": ["text", "visual"]},
+                            "evidence": {"type": "STRING", "nullable": True},
+                            "visual_evidence": {"type": "STRING", "nullable": True},
+                            "note": {"type": "STRING"},
+                        },
+                        "required": ["must_have_id", "requirement_type", "status", "basis", "evidence", "visual_evidence", "note"],
+                    },
+                }},
+                "required": ["checks"],
+            }
         for attempt in range(retries + 1):
             finish = None
             try:
@@ -179,14 +200,20 @@ def call_json(system: str, user: str, task: str, retries: int = 1,
                 content = "".join(p.get("text", "") for p in parts_out if not p.get("thought"))
                 # Safe diagnostics only: no prompt, image or reply text is logged.
                 logging.warning("Gemini reply: task=%s finish=%s chars=%s", task, finish, len(content))
+                if finish and finish != "STOP":
+                    raise ValueError("Incomplete or blocked model output")
                 if not content.strip():
                     raise ValueError(f"empty reply (finish={finish})")
-                return parse_json_object(content)
+                try:
+                    return parse_json_object(content)
+                except json.JSONDecodeError as exc:
+                    logging.warning("Gemini JSON parse: task=%s position=%s line=%s column=%s", task, exc.pos, exc.lineno, exc.colno)
+                    raise
             except RuntimeError:
                 raise
-            except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
-                logging.warning("Gemini failure: task=%s type=%s finish=%s detail=%s",
-                                task, type(exc).__name__, finish, str(exc)[:120])
+            except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
+                logging.warning("Gemini failure: task=%s type=%s finish=%s",
+                                task, type(exc).__name__, finish)
                 if attempt == retries:
                     if isinstance(exc, requests.RequestException):
                         raise RuntimeError("Gemini could not be reached. Check connectivity or try again.") from None
