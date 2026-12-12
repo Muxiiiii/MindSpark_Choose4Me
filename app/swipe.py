@@ -1,6 +1,8 @@
 """Compact product gallery with direction-locked Tinder-style voting."""
 from __future__ import annotations
 
+import re
+
 import streamlit as st
 
 CSS = """
@@ -110,7 +112,7 @@ export default function({data,setTriggerValue,parentElement}) {
   const details=mk('div','details');
   const add=(label,text)=>{if(text){details.append(mk('div','label',label),mk('div','need',text));}};
   const chips=(label,items,extra='')=>{if(!items?.length)return;details.append(mk('div','label',label));const row=mk('div','chips');items.forEach(t=>row.append(mk('span','chip '+extra,t)));details.append(row);};
-  add('For',data.use);chips('Must-haves',data.must_haves);add('Unsure about',data.doubt);chips('Highlights',data.highlights,'highlight-chip');
+  add('For',data.use);chips('Must-haves',data.must_haves);add('Unsure about',data.doubt);add('Already owns',data.owned);chips('Highlights',data.highlights,'highlight-chip');
   body.append(details);card.append(body);
   const votes=mk('div','votes');
   let done=false;
@@ -170,5 +172,7 @@ export default function({data,setTriggerValue,parentElement}) {
 _swipe = st.components.v2.component("c4m_swipe_card", html='<div class="c4m-vote-root"></div>', css=CSS, js=JS)
 
 def swipe_card(data: dict, key: str) -> str | None:
+    # Streamlit rejects component keys containing "__"; poll ids are random and can produce one.
+    key = re.sub(r"_{2,}", "_", key)
     result = _swipe(data=data, key=key, on_vote_change=lambda: None)
     return getattr(result, "vote", None)

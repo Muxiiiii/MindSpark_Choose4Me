@@ -273,7 +273,7 @@ def card_data(brief: Brief, product) -> dict:
         "over_budget": theme.over_budget(product, brief),
         "highlights": product.highlights[:4], "use": brief.intended_use,
         "must_haves": [m.text for m in brief.must_haves][:4], "colors": CARD_COLORS,
-        "doubt": brief.main_uncertainty,
+        "doubt": brief.main_uncertainty, "owned": brief.owned_items,
     }
 
 

@@ -141,3 +141,14 @@ def test_thin_product_is_flagged():
     assert too_thin(Product(title="Jacket", price=54.1, page_text="Jacket $54.10"))
     rich = Product(title="Jacket", page_text="x" * 400, highlights=["100% polyester", "Machine wash cold"])
     assert not too_thin(rich)
+
+
+def test_explain_gets_owned_items_only_when_given(monkeypatch):
+    from core import decide as dc
+    from core.schemas import DecisionResult
+    seen = []
+    monkeypatch.setattr(dc.llm, "call_json", lambda system, user, **k: seen.append(json.loads(user)) or {"explanation": "ok"})
+    result = DecisionResult(outcome="buy", checks=[], comment_links=[], vote_counts={})
+    dc.explain(Brief(intended_use="commute", owned_items="a light wool coat"), result)
+    dc.explain(Brief(intended_use="commute"), result)
+    assert seen[0]["already_owns"] == "a light wool coat" and "already_owns" not in seen[1]
