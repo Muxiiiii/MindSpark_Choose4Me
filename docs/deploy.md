@@ -27,6 +27,8 @@ Once deployed, the friend link works on any phone, not only on your laptop.
    LLM_MODE = "gemini"
    GEMINI_API_KEY = "your-key"
    GEMINI_MODEL = "gemini-3.5-flash-lite"
+   SUPABASE_URL = "https://xxxx.supabase.co"
+   SUPABASE_KEY = "sb_secret_..."
    ```
 
    (For OpenAI instead: `LLM_MODE = "openai"`, `OPENAI_API_KEY = "sk-..."`, `OPENAI_MODEL = "gpt-4o-mini"`.)
@@ -36,9 +38,9 @@ Once deployed, the friend link works on any phone, not only on your laptop.
 
 ## Things to know
 
-- **Polls are stored as files on the server and are lost when the app restarts** (after a redeploy, a
-  reboot, or when it sleeps after a period with no visitors). Fine for a demo: create the demo poll on
-  the morning of Demo Day and open the app once right before presenting, so it is awake.
+- **Polls are saved in Supabase**, so they survive redeploys, reboots and sleep. Without the two
+  Supabase secrets the app falls back to local files, which are lost when the app restarts.
+- After pushing changes to `core/`, use Manage app → **Reboot app**, otherwise the app may show an ImportError.
 - Changing secrets: app menu (⋮) → **Settings** → **Secrets**. Pushing new code to the branch redeploys
   the app automatically.
 - The Dec 5 fork preview is https://choose4me.streamlit.app/ (branch `optimization/api-cost`); merging into upstream main does not switch that deployment's branch.
