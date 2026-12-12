@@ -1,6 +1,6 @@
 # Choose4Me (Team MindSpark)
 
-Team deployment: https://mindsparkchoose4me.streamlit.app/
+Team deployment (please use this link): https://mindsparkchoose4me.streamlit.app/
 
 Dec 5 development preview: https://choose4me.streamlit.app/ (fork deployment; team deployment may lag until merged).
 
@@ -109,17 +109,21 @@ LLM_MODE=mock pytest -q
   laptop"), the results page asks one question with an answer box and checks that must-have again
 - Friends who vote without a reason are counted in the vote bar, never used as must-have evidence, and
   shown as one line: "X friends only voted, without writing a reason" (`core/vote_only.py`)
+- Friend-link QR code on the "Your poll is ready" page, generated locally, with a download button (`app/share_qr.py`).
+- One vote per browser: a random voter id kept in the friend's browser storage, so refreshing or reopening the link does not allow a second vote; no login or personal data needed (`app/voter.py`).
+- Read-only friend preview for the shopper ("Preview what friends see"): no votes are submitted.
+- Currency: a bare "$" price is read as USD; budgets in another currency are compared using Frankfurter reference exchange rates (`core/currency.py`).
+- "Similar things you already own" is shown on the friend card and used in the explanation (whether the product adds something or overlaps); it never changes the outcome.
+- Must-have checks classify each requirement (subjective, observable, factual, mixed) and keep visual evidence separate from text evidence.
+- Pick one mode: tap a product card to choose it.
 
-## Planned next (after the Dec 5 checkpoint)
+## Planned next (after demo day)
 
-- **Refine result explanations**, especially concise, natural visual-style assessments without redundant text-evidence disclaimers.
-- **Polish the UI** across the create, friend and results pages (spacing, type, mobile).
-- **Improve the See results page**: clearer layout of the outcome, must-have checks, friends' votes
-  and reasons, and the multi-product comparison.
-- **"Send to Choose4Me" browser button.** A bookmarklet or browser extension: one click on the product
-  page the shopper is viewing sends it to the app, so there is no need to take screenshots on desktop.
+- Real accounts (hashed passwords) and a "My polls" history page; login is still a preview.
+- Save the AI analysis with the poll, so reopening the results link does not run it again.
+- "Send to Choose4Me" browser button: one click on the product page sends it to the app.
 
-Manual functional checks of the Dec 5 preview were reported successful by the developer (image input, optional brief, mobile gestures, photo navigation, rejection reasons, vote display, visual assessment, and multi-product modes). Automated test-suite and formal evaluation results are not claimed here.
+Manual functional checks of the Dec 11 preview were reported successful by the developer (image input, optional brief, mobile gestures, photo navigation, rejection reasons, vote display, visual assessment, and multi-product modes). Automated test-suite and formal evaluation results are not claimed here.
 
 See [`STATUS.md`](STATUS.md) for the full list of what is next.
 
@@ -133,6 +137,8 @@ app/clipboard_images.py  unified screenshot input and browser compression
 app/swipe.py             swipe-card component (HTML/CSS/JS via st.components.v2)
 app/theme.py             colors and styles
 app/vote_only_note.py    results page: "X friends only voted" line
+app/share_qr.py          QR code for the friend link
+app/voter.py             one vote per browser (voter id in browser storage)
 core/clarify.py          focused questions for unknown must-haves; re-check after an answer
 core/summarize.py        product page -> name, price, verified highlights
 core/vision.py           screenshots -> transcription and visual observations
@@ -150,6 +156,7 @@ core/storage.py          poll storage (local SQLite; switches to Supabase when c
 core/storage_remote.py   Supabase poll storage, used on Streamlit Cloud
 core/compare.py          multi-product polls: ranking, ruled-out products, best fit
 core/vote_only.py        friends who voted without a reason
+core/currency.py         budget currency conversion (Frankfurter reference rates)
 data/scenarios/          scenario files (brief + page + comments)
 data/pages/              saved product page snapshots
 docs/supabase_setup.sql  one-time table setup for Supabase
