@@ -143,6 +143,36 @@ def test_thin_product_is_flagged():
     assert not too_thin(rich)
 
 
+def test_social_decision_after_constraints():
+    for brief, product, checks in [
+        (Brief(intended_use="x"), Product(), []),
+        (Brief(intended_use="x", budget=100, must_haves=[MustHave(id="m1", text="hood")]),
+         Product(price=90, currency="USD"), [MustHaveCheck(must_have_id="m1", status="met")]),
+    ]:
+        for votes, expected in [
+            ({"support": 3, "against": 1}, "buy"),
+            ({"support": 1, "against": 3}, "do_not_buy_now"),
+            ({"support": 1, "against": 1}, "check_first"),
+            ({"support": 1, "not_sure": 3}, "check_first"),
+            ({"support": 2, "against": 1, "not_sure": 1}, "check_first"),
+        ]:
+            assert decide(brief, product, checks, [], votes).outcome == expected
+        assert decide(brief, product, checks, [], {"preference": 5}).outcome == ("buy" if checks else "check_first")
+
+
+def test_friend_votes_cannot_override_hard_constraints():
+    brief = Brief(intended_use="x", budget=100, must_haves=[MustHave(id="m1", text="hood")])
+    for status, price, expected in [
+        ("not_met", 90, "do_not_buy_now"),
+        ("met", 120, "do_not_buy_now"),
+        ("not_stated", 90, "check_first"),
+        ("met", None, "check_first"),
+    ]:
+        assert decide(brief, Product(price=price, currency="USD"),
+                      [MustHaveCheck(must_have_id="m1", status=status)], [],
+                      {"support": 10}).outcome == expected
+
+
 def test_explain_gets_owned_items_only_when_given(monkeypatch):
     from core import decide as dc
     from core.schemas import DecisionResult
